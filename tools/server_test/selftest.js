@@ -162,8 +162,8 @@ const SCENES = {
         check(p >= 0, "collector that follows: picks up what lies around its owner", `${show(holds(c))}, ${p} ticks, ${where(c, a)}`);
     },
     async bring(a) {
-        a.set(8, 0, 8, "chest");
-        const who = owner(a, 10, 10, a.chest(8, 0, 8));
+        a.set(45, 0, 45, "chest"); // out of its reach: these are pockets
+        const who = owner(a, 10, 10, a.chest(45, 0, 45));
         const boxes = [[20, 16], [16, 22], [24, 22]];
         for (const [x, z] of boxes) a.set(x, 0, z, "chest");
         for (const [k, n] of [[0, 30], [1, 64], [2, 50]]) a.chest(boxes[k][0], 0, boxes[k][1]).addItem(new ItemStack("minecraft:coal", n));
