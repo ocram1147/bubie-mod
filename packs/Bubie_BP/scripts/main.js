@@ -8,6 +8,7 @@ import { release, sweepClaims } from "./claims.js";
 import { loadConfig } from "./config.js";
 import { ENTITY, HEALTH, HEALTH_RESERVE, ITEM } from "./const.js";
 import { addHit, formatDamage, streak } from "./damagelog.js";
+import { forgetNotices, tickNotices } from "./notices.js";
 import { balloon, camActive, clearViews, forgetPlayer, say, stopCam, tickHud } from "./hud.js";
 import {
     clearClipboard, clipboardOnBlock, heldItem, isCreative, linkTracker, makeBubieItem, placeBubie, readLink, useItemOn,
@@ -86,6 +87,7 @@ function tick() {
         tickStations();
         runScheduler();
         tickHud(players);
+        if (t % 10 === 0) tickNotices(players);
         if (t % 100 === 0) {
             flushRegistry();
             sweepClaims();
@@ -351,6 +353,7 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
 
 world.afterEvents.playerLeave.subscribe((ev) => {
     forgetPlayer(ev.playerId);
+    forgetNotices(ev.playerId);
     lastTap.delete(ev.playerId);
     lastStorage.delete(ev.playerId);
     players = players.filter((p) => p.isValid && p.id !== ev.playerId);

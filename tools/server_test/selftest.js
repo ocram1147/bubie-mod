@@ -5,6 +5,7 @@ import { BlockPermutation, BlockVolume, ItemStack, system, world } from "@minecr
 import { adopt, bubies } from "../../packs/Bubie_BP/scripts/bubie.js";
 import { takenByOther } from "../../packs/Bubie_BP/scripts/claims.js";
 import { cfg } from "../../packs/Bubie_BP/scripts/config.js";
+import { startErrand, stockAround } from "../../packs/Bubie_BP/scripts/errand.js";
 import * as K from "../../packs/Bubie_BP/scripts/const.js";
 import { inventoryOf } from "../../packs/Bubie_BP/scripts/items.js";
 import { logTypes } from "../../packs/Bubie_BP/scripts/scan.js";
@@ -115,7 +116,76 @@ async function until(done, max, b, seen = new Set()) {
 const where = (b, a) => (b.e.isValid ? `now ${K.STATUS_KEYS[b.status]} at ${[b.e.location.x - a.x, b.e.location.y - Y, b.e.location.z - a.z].map((v) => v.toFixed(1))}` : "gone");
 const holds = (b) => box(b.inv);
 
+/** Someone for a Bubie to belong to: there is no player on the server. Their pockets are a chest. */
+function owner(a, x, z, pockets) {
+    const at = a.p(x + 0.5, 0, z + 0.5), said = [];
+    return {
+        said, id: "test", name: "Tester", isValid: true, isOnGround: true, dimension: dim(), location: at, typeId: "minecraft:player",
+        getGameMode: () => "Survival", getDynamicProperty: () => undefined, playSound() {}, getComponent: () => ({ container: pockets }),
+        onScreenDisplay: { setActionBar: (m) => said.push(JSON.stringify(m)) },
+    };
+}
+const own = (b, who) => Object.defineProperty(b, "ownerPlayer", { get: () => who, configurable: true });
+
 const SCENES = {
+    async escort(a) {
+        const who = owner(a, 16, 16);
+        const b = a.bubie(18, 16, { tool: "iron_sword" });
+        own(b, who);
+        b.setJob(K.Job.GUARD);
+        b.setMode(K.Mode.FOLLOW);
+        const calm = dim().spawnEntity("minecraft:enderman", a.p(12.5, 0, 12.5));
+        await system.waitTicks(60);
+        const foes = [[23.5, 18.5], [15.5, 23.5]].map(([x, z]) => {
+            const z_ = dim().spawnEntity("minecraft:zombie", a.p(x, 0, z));
+            z_.nameTag = "t";
+            z_.addEffect("fire_resistance", 20000);
+            return z_;
+        });
+        const gone = (e) => !e.isValid || (e.getComponent("minecraft:health")?.currentValue ?? 0) <= 0;
+        const t = await until(() => foes.every(gone), 1500, b);
+        check(t >= 0, "protect me: both zombies near its owner are dealt with", `${t} ticks, health ${b.health}, ${where(b, a)}`);
+        check(calm.isValid && calm.getComponent("minecraft:health").currentValue === 40, "protect me: the enderman was left alone");
+        if (calm.isValid) calm.remove();
+        who.location = a.p(30.5, 0, 30.5);
+        const back = await until(() => b.status === K.Status.FOLLOWING && Math.hypot(b.e.location.x - who.location.x, b.e.location.z - who.location.z) < 5, 600, b);
+        check(back >= 0, "protect me: then it follows its owner again", `${back} ticks, ${where(b, a)}`);
+        b.e.remove();
+        for (const e of dim().getEntities({ type: "minecraft:item", location: a.p(20, 0, 20), maxDistance: 25 })) e.remove();
+        const c = a.bubie(30, 28);
+        own(c, who);
+        c.setJob(K.Job.COLLECTOR);
+        c.setMode(K.Mode.FOLLOW);
+        dim().spawnItem(new ItemStack("minecraft:cobblestone", 40), a.p(35.5, 0.5, 31.5));
+        dim().spawnItem(new ItemStack("minecraft:feather", 3), a.p(27.5, 0.5, 34.5));
+        const p = await until(() => c.count("minecraft:cobblestone") === 40 && c.count("minecraft:feather") === 3, 800, c);
+        check(p >= 0, "collector that follows: picks up what lies around its owner", `${show(holds(c))}, ${p} ticks, ${where(c, a)}`);
+    },
+    async bring(a) {
+        a.set(8, 0, 8, "chest");
+        const who = owner(a, 10, 10, a.chest(8, 0, 8));
+        const boxes = [[20, 16], [16, 22], [24, 22]];
+        for (const [x, z] of boxes) a.set(x, 0, z, "chest");
+        for (const [k, n] of [[0, 30], [1, 64], [2, 50]]) a.chest(boxes[k][0], 0, boxes[k][1]).addItem(new ItemStack("minecraft:coal", n));
+        a.chest(20, 0, 16).addItem(new ItemStack("minecraft:diamond", 3));
+        const b = a.bubie(18, 18);
+        own(b, who);
+        b.setMode(K.Mode.STAY);
+        const coal = () => boxes.reduce((n, [x, z]) => n + (box(a.chest(x, 0, z)).coal ?? 0), 0) + b.count("minecraft:coal");
+        const seen = stockAround(b).find((s) => s.stack.typeId === "minecraft:coal")?.count;
+        check(seen === 144, "bring me: counts what is around", `${seen} coal`);
+        startErrand(b, "minecraft:coal", 100);
+        const t = await until(() => !b.errand, 2000, b);
+        check(t >= 0 && box(who.getComponent().container).coal === 100 && coal() === 44 && b.count("minecraft:coal") === 0, "bring me: exactly 100 of 144, nothing lost or doubled", `${show(box(who.getComponent().container))}, ${coal()} left, ${t} ticks, ${where(b, a)}`);
+        await system.waitTicks(20);
+        check(b.status === K.Status.STAYING && who.said.some((s) => s.includes("notice.brought")), "bring me: says so and goes back to staying", who.said.at(-1));
+        const mine = who.getComponent().container;
+        for (let i = 0; i < mine.size; i++) if (!mine.getItem(i)) mine.setItem(i, new ItemStack("minecraft:stone", 64));
+        startErrand(b, "minecraft:coal", 40);
+        const f = await until(() => !b.errand, 2000, b);
+        const got = box(mine).coal ?? 0;
+        check(f >= 0 && got === 128 && got + coal() === 144, "bring me: with no room it keeps the rest", `owner ${got}, it ${b.count("minecraft:coal")}, chests ${coal() - b.count("minecraft:coal")}`);
+    },
     async lumberjack(a) {
         const tree = (x, z, h, t) => {
             for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = h - 2; dy <= h; dy++) a.set(x + dx, dy, z + dz, t + "_leaves", { persistent_bit: false });

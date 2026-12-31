@@ -123,6 +123,10 @@ await list("tracker", () => ui.openTracker(player, { dim: player.dimension.id, p
     for (const [id, n] of [["oak_log", 64], ["cobblestone", 64], ["redstone", 12], ["wheat", 30], ["egg", 5]]) s.e.getComponent("minecraft:inventory").container.addItem(new ItemStack("minecraft:" + id, n));
     player.teleport({ x: 101.5, y: 63, z: 101.5 });
     await list("station", () => ui.openStationMenu(player, s));
+    b.setHome([101, 63, 103]);
+    b.e.teleport({ x: 101.5, y: 63, z: 101.9 });
+    await list("bring", () => ui.bringMenu(player, b));
+    await list("bring_amount", () => ui.bringMenu(player, b), ["item.oak_log.name"]);
     await list("station_items", () => ui.openStationMenu(player, s), ["bubie.m.tab.items"]);
 }
 

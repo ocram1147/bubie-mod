@@ -104,6 +104,14 @@ export class Bubie {
          * @type {{until: number, at: import("@minecraft/server").Vector3} | null}
          */
         this.pose = null;
+        /** What it is after beside its owner, in Follow mode (see escort.js). */
+        /** @type {{target: import("@minecraft/server").Entity, until: number} | null} */ this.escort = null;
+        this.escortAt = 0;
+        /** What its owner asked it to bring (see errand.js). @type {import("./errand.js").Errand | null} */
+        this.errand = null;
+        /** Trouble that may be worth telling its owner (see notices.js). */
+        /** @type {{status: number, seconds: number, told: Map<string, number>}} */
+        this.trouble = { status: -1, seconds: 0, told: new Map() };
         this.xpSaved = this.d.xp;
 
         this.mover = new Mover(this);
@@ -206,6 +214,8 @@ export class Bubie {
     setMode(mode) {
         if (mode === this.d.mode || (mode === Mode.WORK && this.d.job === Job.NONE)) return;
         this.d.mode = mode;
+        this.errand = null;
+        this.escort = null;
         this.mover.stop();
         this.runner.reset();
         this.rest = null;
@@ -219,6 +229,7 @@ export class Bubie {
     setJob(job) {
         if (job === this.d.job) return;
         this.d.job = job;
+        this.escort = null;
         this.runner.reset();
         if (job === Job.NONE && this.d.mode === Mode.WORK) this.d.mode = Mode.FOLLOW;
         this.hits.length = 0;
@@ -723,7 +734,7 @@ export class Bubie {
         else if (this.saver) screen = Screen.SAVER;
         this.setProp("screen", screen);
         if (screen === Screen.CHARGING) this.setProp("batt", clamp(Math.floor((Math.round(this.energyFraction * 100) + 10) / 20), 0, 5));
-        const seated = !this.pose && !this.mover.busy && !this.runner.delivering && (this.d.mode === Mode.STAY || this.docked);
+        const seated = !this.pose && !this.mover.busy && !this.runner.delivering && !this.errand && (this.d.mode === Mode.STAY || this.docked);
         this.setProp("pose", seated ? 1 : 0);
         this.setProp("ambient", this.pose ? 0 : this.ambient);
         this.setProp("swing", this.working && !this.pose ? (this.runner.swingKind()) : 0);
@@ -777,6 +788,8 @@ export class Bubie {
     /** At 0 health a Bubie powers down where it stands, cargo and settings intact, until its owner switches it on. */
     shutDown() {
         if (this.d.off || (this.seq && this.seq.kind === "shutdown")) return;
+        this.errand = null;
+        this.escort = null;
         this.mover.stop();
         this.runner.reset();
         this.stopDj();

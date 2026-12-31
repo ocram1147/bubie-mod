@@ -62,6 +62,6 @@ const { SCREENS } = await import("../packs/Bubie_BP/scripts/screens.js");
 /** The entry to press for the button of a drawn list that says a text. */
 export function buttonOf(form, key) {
     const entries = SCREENS[Object.keys(SCREENS).find((n) => form.titleText.startsWith(SCREENS[n].title))].entries;
-    const said = Object.keys(entries).find((n) => /^[tu]\d$/.test(n) && form.buttons[entries[n]].text.translate === key);
+    const said = Object.keys(entries).find((n) => /^[tu]\d$/.test(n) && (form.buttons[entries[n]].text.translate === key || form.buttons[entries[n]].text.rawtext?.[0]?.translate === key));
     return entries["b" + said[1]];
 }

@@ -1,6 +1,9 @@
 // What a Bubie does from moment to moment (the Java goals: BubieFleeGoal, RestGoal, FollowOwnerGoal, WorkGoal,
 // BubieSocialGoal) and its little reactions: greeting, chatting, petting, the weather, the screensaver.
 // think() runs every few ticks for each Bubie, slow() once a second; the cosmetic parts only run for an audience.
+import { errandStep } from "./errand.js";
+import { endEscort, escortStep, protects } from "./escort.js";
+import { watchTrouble } from "./notices.js";
 import { BlockVolume } from "@minecraft/server";
 import { C, classOf, isLitWarmth } from "./blocks.js";
 import { bubies } from "./bubie.js";
@@ -51,12 +54,14 @@ export function think(b, dt) {
         b.pose = null;
     }
     if (b.chat && t >= b.chat.at) chatStep(b, t);
-    if (b.runner.delivering) {
+    if (b.errand) {
+        errandStep(b);
+    } else if (b.runner.delivering) {
         b.runner.tick(dt); // the one thing it does in any mode: walking its load home
     } else if (!flee(b, t) && !rest(b, dt, t)) {
         switch (b.d.mode) {
             case Mode.FOLLOW:
-                follow(b, t);
+                follow(b, t, dt);
                 break;
             case Mode.WORK:
                 b.runner.tick(dt);
@@ -82,7 +87,7 @@ export function think(b, dt) {
 function flee(b, t) {
     const threat = b.threat;
     if (!threat) return false;
-    const guarding = b.d.mode === Mode.WORK && b.d.job === Job.GUARD && healthFraction(b) > 0.25;
+    const guarding = (b.d.mode === Mode.WORK && b.d.job === Job.GUARD && healthFraction(b) > 0.25) || (b.d.mode === Mode.FOLLOW && protects(b));
     if (b.d.mode === Mode.STAY || guarding || b.isDummy || !threat.isValid || t > b.fleeUntil
         || threat.dimension.id !== b.e.dimension.id) {
         endFlee(b);
@@ -98,6 +103,7 @@ function flee(b, t) {
     if (b.status !== Status.FLEEING) {
         b.runner.pause();
         b.rest = null;
+        endEscort(b);
         b.setStatus(Status.FLEEING);
         b.fleePlanAt = 0;
     }
@@ -129,6 +135,7 @@ function healthFraction(b) {
 function watchForMonsters(b, t) {
     if (b.d.mode === Mode.STAY || b.isDummy || b.threat) return;
     if (b.d.mode === Mode.WORK && b.d.job === Job.GUARD && healthFraction(b) > 0.25) return;
+    if (b.d.mode === Mode.FOLLOW && protects(b)) return;
     const found = safe(() => b.e.dimension.getEntities({ families: ["monster"], location: b.e.location, maxDistance: FLEE_RANGE, closest: 1 }), []);
     if (!found.length) return;
     b.threat = found[0];
@@ -231,16 +238,19 @@ function rest(b, dt, t) {
 /**
  * FOLLOW mode: keeps close to the owner and teleports to them when left far behind, like a pet.
  * @param {import("./bubie.js").Bubie} b
- * @param {number} t
+ * @param {number} t @param {number} dt
  */
-function follow(b, t) {
-    b.setStatus(Status.FOLLOWING);
+function follow(b, t, dt) {
     const owner = b.ownerPlayer;
     if (!owner || !owner.isValid || owner.dimension.id !== b.e.dimension.id || safe(() => owner.getGameMode() === "Spectator", false)) {
         b.following = false;
+        endEscort(b);
+        b.setStatus(Status.FOLLOWING);
         if (b.mover.busy) b.mover.stop();
         return;
     }
+    if (escortStep(b, owner, dt)) return;
+    b.setStatus(Status.FOLLOWING);
     const at = owner.location;
     const d2 = distSq(b.e.location, at);
     if (b.following) {
@@ -320,6 +330,7 @@ export function slow(b) {
     if (b.djPlaying && t >= b.djPlaying.until) b.playDj(); // the disc ended: from the top
     if (b.djPlaying && (!b.d.disc || !b.hasEnergy)) b.stopDj();
     watchForMonsters(b, t);
+    watchTrouble(b);
     if (b.d.mode !== Mode.STAY) vacuum(b);
     handOverXp(b);
     if (!b.watched) {

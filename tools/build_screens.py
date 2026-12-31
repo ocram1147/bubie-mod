@@ -799,7 +799,7 @@ def choices(s, places, w, h):
         s.gated.append(f"b{i}")
         s.entry(f"b{i}", x, y, w, h, [
             *[{f"is_{st}": gate(st, [{"b": {"type": "image", "texture": TEX + skin, "size": ["100%", "100%"]}}])} for st, skin in SKIN.items()],
-            {"p": {**path_image(16, 16), **at(7, (h - 2 - 16) // 2)}},
+            {"p": {"type": "panel", "size": [18, 18], "layer": 2, **at(6, (h - 2 - 16) // 2 - 1), "bindings": [bound(ICON), view(f"(not ({ICON} = ''))")], "controls": item_icon()}},
             {"can": {"type": "panel", "size": ["100%", "100%"], "layer": 8, "bindings": [bound(TEXT), view(f"(not ({TEXT} = 'no'))")], "controls": [HIT]}}])
         for name, color in ((f"t{i}", "amber"), (f"u{i}", "screen_deep")):
             s.entry(name, x + 28, y - 1, w - 31, h, [{"t": {

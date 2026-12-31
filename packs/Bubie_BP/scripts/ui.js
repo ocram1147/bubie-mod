@@ -9,21 +9,24 @@ import { cardsOn, code, setCards, short } from "./cards.js";
 import { cfg, configLimits, saveConfig } from "./config.js";
 import { FUEL_TANK_MAX, ITEM, Job, STATUS_KEYS } from "./const.js";
 import { formatDamage, streak } from "./damagelog.js";
+import { cancelErrand, startErrand, stockAround } from "./errand.js";
 import { say, showArea, startCam } from "./hud.js";
 import { giveTo, heldItem, inventoryOf, isCreative, packUp, setHeldItem } from "./items.js";
 import { ADVANCEMENTS, earned, grant } from "./journal.js";
 import { draw, editArea, facePictures, openBubieMenu, shortStatus } from "./menu.js";
+import { noticesOn, setNotices } from "./notices.js";
 import { isPlain, setPlain } from "./plain.js";
 import { allLivingAt, countOn, report } from "./registry.js";
 import { nearest } from "./scan.js";
+import { iconOf } from "./slots.js";
 import { addFuel, dismantle, nearestStation, setAuto, stationAt } from "./station.js";
 import { blockOf, distSq, now, safe, text, tr } from "./util.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").RawMessage} RawMessage */
 /**
- * A button of a list: `icon` is one of tools/menu_icons.py; `on` makes it a switch, showing whether it is on.
- * @typedef {{text: RawMessage | string, icon?: string, on?: boolean, run?: () => (void | Promise<void>)}} Item
+ * A button of a list: `icon` is one of tools/menu_icons.py, `pic` any picture of the game; `on` makes it a switch, showing whether it is on.
+ * @typedef {{text: RawMessage | string, icon?: string, pic?: string, on?: boolean, run?: () => (void | Promise<void>)}} Item
  */
 
 const UI = "textures/bubie/ui2/", ICONS = UI + "icon/";
@@ -78,7 +81,7 @@ async function menu(player, look) {
         }
         items.forEach((it, i) => {
             const icon = it.on === undefined ? it.icon : it.on ? "box_on" : "box_off";
-            parts["b" + i] = { t: it.on ? "on" : "off", i: icon ? ICONS + icon + (it.on ? "_dark" : "") : undefined };
+            parts["b" + i] = { t: it.on ? "on" : "off", i: icon ? ICONS + icon + (it.on ? "_dark" : "") : it.pic };
             parts[(it.on ? "u" : "t") + i] = it.text;
         });
         const hit = await draw(player, b ? "list" : "page", parts);
@@ -301,6 +304,12 @@ export async function moreMenu(player, b) {
     const again = () => moreMenu(player, b);
     /** @type {Item[]} */
     const items = [
+        { text: tr(b.errand ? "bubie.m.l.bring_stop" : "bubie.m.l.bring"), icon: b.errand ? "clear" : "bring", run: () => {
+            if (!usable(b, player)) return;
+            if (!b.errand) return bringMenu(player, b);
+            cancelErrand(b);
+            return again();
+        } },
         { text: tr("bubie.m.l.pet"), icon: "pet", run: () => {
             if (usable(b, player) && pet(b, player)) grant(player, "good_boy");
         } },
@@ -313,9 +322,16 @@ export async function moreMenu(player, b) {
         } },
         { text: tr("bubie.m.l.journal"), icon: "journal", run: () => journalMenu(player, again) },
     ];
+    items.push({ text: tr("bubie.m.l.pack"), icon: "pack", run: () => {
+        if (usable(b, player)) packUp(b, player);
+    } });
     if (b.d.job === Job.DUMMY) items.push({ text: tr("bubie.m.l.log"), icon: "log", run: () => dummyMenu(player, b) });
     items.push({ text: tr("bubie.m.l.cards"), on: cardsOn(player), run: () => {
         setCards(player, !cardsOn(player));
+        return again();
+    } });
+    items.push({ text: tr("bubie.m.l.notices"), on: noticesOn(player), run: () => {
+        setNotices(player, !noticesOn(player));
         return again();
     } });
     if (cfg.requireEnergy) items.push({ text: tr("bubie.m.l.burn"), on: b.d.fuelFromCargo, run: () => {
@@ -329,10 +345,36 @@ export async function moreMenu(player, b) {
         return again();
     } });
     if (isOperator(player)) items.push({ text: tr("bubie.m.l.settings"), icon: "settings", run: () => configForm(player) });
-    items.push({ text: tr("bubie.m.l.pack"), icon: "pack", run: () => {
-        if (usable(b, player)) packUp(b, player);
-    } });
     await menu(player, { title: "§r" + b.name, bubie: b, body: [tr("bubie.m.help.pack")], items, back: () => openBubieMenu(player, b) });
+}
+
+/**
+ * "Bring me": what there is in the chests around the Bubie, then how many. Two taps, nothing to type.
+ * @param {import("@minecraft/server").Player} player @param {import("./bubie.js").Bubie} b
+ */
+export async function bringMenu(player, b) {
+    if (!usable(b, player)) return;
+    const stock = stockAround(b);
+    if (!stock.length) return say(player, tr("bubie.notice.nothing_near"));
+    if (!b.hasEnergy) return say(player, tr("bubie.status.no_energy"));
+    await menu(player, { title: tr("bubie.m.l.bring"), bubie: b, body: [tr("bubie.m.help.bring")], back: () => moreMenu(player, b),
+        items: stock.map(({ stack, count }) => ({ text: text(itemName(stack), " x" + count), pic: iconOf(stack.typeId),
+            run: () => bringAmount(player, b, stack, count) })) });
+}
+
+/** @param {Player} player @param {Bubie} b @param {ItemStack} stack @param {number} count */
+async function bringAmount(player, b, stack, count) {
+    const all = Math.min(count, stack.maxAmount * b.cap);
+    /** @type {Item[]} */
+    const items = [...new Set([1, 8, 16, 32, 64])].filter((n) => n < all).map((n) => ({ text: "x" + n, run: () => order(n) }));
+    items.push({ text: text(tr("bubie.m.l.bring_all"), " x" + all), run: () => order(all) });
+    /** @param {number} n */
+    const order = (n) => {
+        if (!usable(b, player)) return;
+        startErrand(b, stack.typeId, n);
+        say(player, text("§e" + b.name + "§r: ", tr("bubie.status.bringing", 0, n)));
+    };
+    await menu(player, { title: itemName(stack), bubie: b, body: [tr("bubie.m.help.amount")], items, back: () => bringMenu(player, b) });
 }
 
 /** @param {import("@minecraft/server").Player} player @param {import("./bubie.js").Bubie} b */

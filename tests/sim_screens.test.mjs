@@ -347,7 +347,7 @@ test("the tap on it opens its menu, sneaking opens the rest, and the game's ches
     sim.onForm = null;
     assert.equal(screenOf(seen[0]), "status");
     assert.equal(screenOf(seen[1]), "list");
-    assert.equal(part(seen[1], "t0").text.translate, "bubie.m.l.pet");
+    assert.equal(part(seen[1], "t0").text.translate, "bubie.m.l.bring");
     // every line of it
     for (let i = 0; i < names.list.length; i++) {
         if (!names.list[i].match(/^(b\d|back|close)$/) || seen[1].buttons[i].text === "no") continue;

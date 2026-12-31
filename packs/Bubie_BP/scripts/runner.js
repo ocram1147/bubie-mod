@@ -10,7 +10,8 @@ import { boxSound } from "./boxsound.js";
 import { containerAt, depositInto, efficiencyOf, enchantLevel, isUsableTool, isWorn, wearTool } from "./inv.js";
 import { GuardJob, LumberJob, MinerJob, NOTHING, makeJob } from "./jobs.js";
 import { Move } from "./mover.js";
-import { blockAt, blockOf, centerOf, distSq, key, now, safe, sound, DIRS6 } from "./util.js";
+import { notify } from "./notices.js";
+import { blockAt, blockOf, centerOf, distSq, key, now, safe, sound, tr, DIRS6 } from "./util.js";
 
 const S = enumOf({ SEEK: 0, MOVE: 1, WORK: 2, DEPOSIT: 3, FETCH_TOOL: 4, RETURN: 5, IDLE: 6 });
 const ITEM_RETRY = 600;
@@ -226,6 +227,7 @@ export class Runner {
     // --------------------------------------------------------------------------------------------- DELIVER
     /** The menu's "deliver" button: walks home, unloads everything and gives the Bubie back to its mode. */
     startOneShotDeposit() {
+        this.b.errand = null;
         this.reset();
         this.depositPos = this.resolveDeposit();
         this.delivering = true;
@@ -335,6 +337,7 @@ export class Runner {
                     this.finishedAnnounced = true;
                     b.showMood(Face.HAPPY, 60);
                     b.voice("bubie.chirp_happy", 0.75);
+                    if (job.layered) notify(b, tr("bubie.notice.done"), { routine: true });
                 }
                 this.restFor(Status.DONE, 200);
             } else {
@@ -408,6 +411,13 @@ export class Runner {
             return true;
         }
         b.setStatus(Status.GUARDING);
+        this.strike(enemy, dt);
+        return true;
+    }
+
+    /** Goes after a monster and hits it. @param {import("@minecraft/server").Entity} enemy @param {number} dt */
+    strike(enemy, dt) {
+        const b = this.b;
         const here = b.e.location, there = enemy.location;
         if (this.attackCooldown > 0) this.attackCooldown -= dt;
         const reach = 2.4;
@@ -431,7 +441,6 @@ export class Runner {
             b.working = false;
             b.mover.moveTo(blockOf(there), 1, 1.25);
         }
-        return true;
     }
 
     // --------------------------------------------------------------------------------------------- MOVE

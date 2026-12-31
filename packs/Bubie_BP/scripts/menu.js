@@ -82,7 +82,8 @@ export function facePictures(b) {
 }
 
 /** @param {Bubie} b */
-export const shortStatus = (b) => tr("bubie.h." + (b.d.off ? "zz" : code(b.status)));
+export const shortStatus = (b) => tr(!b.d.off && b.errand ? "bubie.m.l.bring"
+    : !b.d.off && b.status === Status.FOLLOWING && b.d.job === Job.GUARD && !b.jobLocked ? "bubie.m.protecting" : "bubie.h." + (b.d.off ? "zz" : code(b.status)));
 
 /** The right side and the frame, the same on every tab. @param {Bubie} b @param {Visit} visit @returns {Parts} */
 function common(b, visit) {

@@ -36,6 +36,7 @@ function whereText(b) {
 /** What a Bubie is doing, in the player's language. @param {Bubie} b @returns {RawMessage} */
 export function statusText(b) {
     if (b.d.off) return tr("bubie.be.status.off");
+    if (b.errand) return tr("bubie.status.bringing", Math.min(b.errand.want, b.count(b.errand.typeId)), b.errand.want);
     const s = b.status;
     if (s === Status.NOTHING_TO_DO && b.d.mode === Mode.WORK) {
         const job = JOB_KEYS[b.d.job];
@@ -44,6 +45,8 @@ export function statusText(b) {
             return trRaw("bubie.status.nothing_to_do." + job, [whereText(b)]);
         }
     }
+    if (s === Status.FOLLOWING && b.d.job === Job.GUARD && !b.jobLocked) return tr("bubie.status.protecting");
+    if (s === Status.FOLLOWING && b.d.job === Job.COLLECTOR && !b.jobLocked) return tr("bubie.status.gathering");
     return tr("bubie.status." + STATUS_KEYS[s]);
 }
 

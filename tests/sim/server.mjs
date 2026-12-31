@@ -413,7 +413,7 @@ function lootFor(typeId, states, tool) {
 // ------------------------------------------------------------------------------------------------- entities
 const FAMILIES = {
     "bubie:bubie": ["bubie", "mob"], "bubie:station_core": ["bubie_station", "inanimate"], "minecraft:player": ["player"],
-    "minecraft:zombie": ["zombie", "undead", "monster", "mob"], "minecraft:skeleton": ["skeleton", "undead", "monster", "mob"],
+    "minecraft:enderman": ["enderman", "monster", "mob"], "minecraft:zombie": ["zombie", "undead", "monster", "mob"], "minecraft:skeleton": ["skeleton", "undead", "monster", "mob"],
     "minecraft:creeper": ["creeper", "monster", "mob"], "minecraft:cat": ["cat", "mob"], "minecraft:sheep": ["sheep", "mob"],
     "minecraft:cow": ["cow", "mob"], "minecraft:chicken": ["chicken", "mob"], "minecraft:pig": ["pig", "mob"],
 };
