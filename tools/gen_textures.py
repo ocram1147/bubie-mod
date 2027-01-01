@@ -733,6 +733,298 @@ def outfit_cat_3d():
 
 
 
+# ------------------------------------------------------------------ pajamas, mob kigurumi and the scientist
+
+def outfit_body(front, palette, cloth, cuff, feet, sole, back=None, side=None):
+    """An overlay made of rows: front/back/side are 5 rows of the torso, cloth = (hi, mid, dark) for the rest."""
+    img = Img(64, 64)
+    hi, mid, dark = cloth
+    for face, rows in (("front", front), ("back", back), ("right", side), ("left", side)):
+        x, y, w, h = TORSO[face]
+        img.rect(x, y, w, h, mid)
+        img.rect(x, y, w, 1, hi)
+        img.rect(x, y + h - 1, w, 1, dark)
+        if rows:
+            img.grid(x, y, rows, palette)
+    img.rect(*TORSO["top"], hi)
+    img.rect(*TORSO["bottom"], dark)
+    for arm in (ARM_R, ARM_L):
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = arm[face]
+            img.rect(x, y, w, 3, mid)
+            img.rect(x, y, w, 1, hi)
+            img.rect(x, y + 3, w, 1, cuff)
+        img.rect(*arm["top"], hi)
+    for leg in (LEG_R, LEG_L):
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y, w, 2, mid)
+            img.rect(x, y + 2, w, 1, feet)
+        img.rect(*leg["top"], mid)
+        img.rect(*leg["bottom"], sole)
+    return img
+
+
+def dots(img, box, face, points, color):
+    """Single pixels on one face of a box, in that face's own coordinates."""
+    x, y, w, h = box_faces(*box)[face]
+    for px, py in points:
+        assert 0 <= px < w and 0 <= py < h, (box, face, px, py)
+        img.set(x + px, y + py, color)
+
+
+PJ_HI, PJ, PJ_DK = rgb("B9CEF5"), rgb("9DB8EA"), rgb("7793CC")
+CREAM, CREAM_SH, STAR = rgb("FFF6E0"), rgb("E9DCBE"), rgb("FFD97A")
+MINT_HI, MINT, MINT_DK = rgb("C9F0E4"), rgb("A9E0D0"), rgb("7FBFAE")
+LILAC_HI, LILAC, LILAC_DK = rgb("D9CBF5"), rgb("B9A5E6"), rgb("7A63B0")
+
+
+def outfit_pajama():
+    img = outfit_body(["ccppcc", "pcccpp", "ppbp*p", "p*pppp", "ppbppp"],
+                      {"c": CREAM, "p": PJ, "b": CREAM_SH, "*": STAR}, (PJ_HI, PJ, PJ_DK), CREAM,
+                      CREAM, PJ_DK, back=["cccccc", "pppppp", "p*pppp", "pppp*p", "pppppp"],
+                      side=["cccc", "pppp", "p*pp", "pppp", "pp*p"])
+    img.save("entity", "outfit", "pajama_body.png")
+    img = Img(64, 64)
+    sides(img, 0, 0, 13, 2, 9, PJ_HI, PJ_HI, PJ, PJ_HI, PJ_DK)  # not cream: it would melt into the ivory casing
+    for box in ((0, 12, 9, 2, 7), (0, 22, 7, 2, 5), (0, 30, 5, 3, 3), (20, 30, 2, 4, 2)):
+        sides(img, *box, PJ, PJ_HI, PJ_DK, PJ_HI, PJ_DK)
+    dots(img, (0, 12, 9, 2, 7), "front", ((1, 0), (6, 1)), STAR)
+    dots(img, (0, 12, 9, 2, 7), "back", ((2, 1), (7, 0)), STAR)
+    dots(img, (0, 12, 9, 2, 7), "right", ((3, 0),), STAR)
+    dots(img, (0, 12, 9, 2, 7), "left", ((4, 1),), STAR)
+    dots(img, (0, 22, 7, 2, 5), "front", ((3, 0),), STAR)
+    dots(img, (0, 22, 7, 2, 5), "top", ((2, 1), (5, 3)), STAR)
+    dots(img, (0, 22, 7, 2, 5), "back", ((4, 1),), STAR)
+    dots(img, (0, 30, 5, 3, 3), "front", ((2, 1),), STAR)
+    dots(img, (20, 30, 2, 4, 2), "left", ((0, 1),), STAR)
+    sides(img, 32, 30, 3, 3, 3, STAR, GOLD_HI, GOLD, GOLD_HI, GOLD)
+    img.save("entity", "outfit", "pajama_3d.png")
+
+
+def outfit_robe():
+    img = outfit_body(["mWssWm", "mmWWmm", "LLLLLL", "mmmWmm", "mmmWmm"],
+                      {"m": MINT, "W": WHITE, "s": WHITE_SH, "L": LILAC}, (MINT_HI, MINT, MINT_DK), WHITE,
+                      LILAC, LILAC_DK, back=["MMMMMM", "mmmmmm", "LLLLLL"], side=["MMMM", "mmmm", "LLLL"])
+    # bare ankles over the slippers: it just got out of the bath
+    for leg in (LEG_R, LEG_L):
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y + 1, w, 1, CLEAR)
+    img.save("entity", "outfit", "robe_body.png")
+    img = Img(64, 64)
+    sides(img, 0, 0, 13, 1, 9, LILAC_DK, None, None, CLEAR, CLEAR)
+    # the elastic is a strap around the monitor, so its top is only a thin edge
+    x, y, w, h = box_faces(0, 0, 13, 1, 9)["top"]
+    for r in range(h):
+        for c in range(w):
+            if r in (0, h - 1) or c in (0, w - 1):
+                img.set(x + c, y + r, LILAC_DK)
+    sides(img, 0, 12, 10, 2, 1, LILAC, LILAC_HI, None, LILAC_HI, LILAC_DK)
+    img.grid(*box_faces(0, 12, 10, 2, 1)["front"][:2], ["hhhhhhhhhh", "ldddlldddl"],
+             {"h": LILAC_HI, "l": LILAC, "d": LILAC_DK})
+    sides(img, 0, 20, 7, 1, 5, WHITE, None, None, WHITE, WHITE_SH)
+    sides(img, 0, 28, 7, 1, 5, WHITE, None, None, WHITE, WHITE_SH)
+    sides(img, 0, 36, 4, 1, 1, LILAC, None, None, LILAC_HI, LILAC_DK)
+    dots(img, (0, 36, 4, 1, 1), "front", ((1, 0), (2, 0)), LILAC_DK)
+    sides(img, 12, 36, 2, 2, 1, LILAC, LILAC, LILAC_HI, LILAC, LILAC_DK)
+    img.save("entity", "outfit", "robe_3d.png")
+
+
+# The hood every kigurumi shares (BubieOutfitModel.kigurumi)
+KIGU_BRIM, KIGU_SIDE_R, KIGU_SIDE_L = (0, 0, 13, 2, 9), (0, 11, 1, 8, 9), (20, 11, 1, 8, 9)
+KIGU_BACK, KIGU_TUBE, KIGU_CROWN = (40, 11, 11, 8, 1), (40, 20, 9, 7, 3), (0, 30, 11, 3, 8)
+
+
+def kigu_hood(hi, mid, dark, rim):
+    img = Img(64, 64)
+    sides(img, *KIGU_BRIM, mid, None, None, hi, dark)
+    sides(img, *KIGU_SIDE_R, mid, None, dark, mid, dark)
+    sides(img, *KIGU_SIDE_L, mid, None, dark, mid, dark)
+    sides(img, *KIGU_BACK, mid, None, dark, mid, dark)
+    sides(img, *KIGU_TUBE, mid, hi, dark, hi, dark)
+    sides(img, *KIGU_CROWN, mid, hi, None, hi, dark)
+    # the edge of the hood around the screen
+    for box in (KIGU_SIDE_R, KIGU_SIDE_L):
+        img.rect(*box_faces(*box)["front"], rim)
+    return img
+
+
+def kigu_face(img, crown, brim, palette):
+    """The mob's face: 3 rows of 11 on the crown, then 2 rows of 13 on the brim."""
+    img.grid(*box_faces(*KIGU_CROWN)["front"][:2], crown, palette)
+    img.grid(*box_faces(*KIGU_BRIM)["front"][:2], brim, palette)
+
+
+CR_HI, CR, CR_DK, CR_BLACK = rgb("8AD873"), rgb("5DB84A"), rgb("3C8A33"), rgb("16210F")
+CR_PALE = rgb("B5E8A2")
+EN_HI, EN, EN_DK = rgb("322B3B"), rgb("1F1A26"), rgb("131017")
+EN_EYE, EN_EYE_HI = rgb("CC4BEB"), rgb("F3B6FF")
+BEE_HI, BEE, BEE_DK, BEE_BR = rgb("FFDD73"), rgb("F6C544"), rgb("D29A2A"), rgb("4A2E1C")
+BEE_WING, BEE_WING_DK = rgb("E6F5FC"), rgb("B4D6E8")
+AX_HI, AX, AX_DK, AX_GILL, AX_GILL_DK = rgb("FFDDF0"), rgb("FBC1E3"), rgb("E79AC8"), rgb("E0609C"), rgb("B23F78")
+FR_HI, FR, FR_DK, FR_BELLY = rgb("8FCB68"), rgb("6FAE4E"), rgb("4C8236"), rgb("EBDDA6")
+INK = rgb("2B2A1C")
+GRASS, DIRT, DIRT_DK = rgb("7CB04A"), rgb("8A6142"), rgb("6B4930")
+
+
+def outfit_creeper():
+    speckle = {"g": CR, "G": CR_HI, "d": CR_DK, "p": CR_PALE, "k": CR_BLACK}
+    img = outfit_body(["GggkgG", "gppppg", "dppppg", "gppppd", "dggggd"], speckle, (CR_HI, CR, CR_DK),
+                      CR_DK, CR_DK, CR_BLACK, back=["gGggGg", "ggdggg", "gGgggd", "gggGgg", "dgdggd"],
+                      side=["gGgg", "ggdg", "Gggg", "ggdg", "dggd"])
+    img.save("entity", "outfit", "creeper_body.png")
+    img = kigu_hood(CR_HI, CR, CR_DK, CR_DK)
+    # the mottled skin: the same scatter every run
+    seed = 7
+    for box in (KIGU_BRIM, KIGU_SIDE_R, KIGU_SIDE_L, KIGU_BACK, KIGU_TUBE, KIGU_CROWN):
+        for name in ("right", "left", "front", "back", "top"):
+            x, y, w, h = box_faces(*box)[name]
+            if w == 1:
+                continue
+            for i in range(w * h // 5):
+                seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+                px, py = (seed >> 8) % w, (seed >> 16) % h
+                img.set(x + px, y + py, (CR_HI, CR_DK, CR_PALE)[(seed >> 4) % 3] if i % 2 else CR_DK)
+    kigu_face(img, ["gGkkgggkkGg", "ggkkgggkkgg", "gdggkkkgggd"], ["gggGkkkkkgggg", "gdggkkgkkggdg"], speckle)
+    img.save("entity", "outfit", "creeper_3d.png")
+
+
+def outfit_enderman():
+    img = outfit_body(["eeEEee", "eeeeee", "eeeeee", "eeeeee", "dddddd"], {"e": EN, "E": EN_EYE, "d": EN_DK},
+                      (EN_HI, EN, EN_DK), EN_EYE, EN_HI, EN_DK)
+    img.save("entity", "outfit", "enderman_body.png")
+    img = kigu_hood(EN_HI, EN, EN_DK, EN_HI)
+    kigu_face(img, ["hhhhhhhhhhh", "ePWPeeePWPe", "eeeeeeeeeee"], ["eeeeeeeeeeeee", "hhhhhhhhhhhhh"],
+              {"e": EN, "h": EN_HI, "P": EN_EYE, "W": EN_EYE_HI})
+    block = (0, 42, 3, 3, 3)
+    sides(img, *block, DIRT, GRASS, DIRT, GRASS, DIRT_DK)
+    for name, p in (("right", (1, 2)), ("left", (0, 1)), ("front", (2, 2)), ("back", (1, 1))):
+        dots(img, block, name, (p,), DIRT_DK)
+    dots(img, block, "back", ((2, 1),), GRASS)
+    dots(img, block, "right", ((0, 1),), GRASS)
+    img.save("entity", "outfit", "enderman_3d.png")
+
+
+def outfit_bee():
+    stripes = {"y": BEE, "Y": BEE_HI, "b": BEE_BR, "d": BEE_DK}
+    rows = ["YYYYYY", "bbbbbb", "yyyyyy", "bbbbbb", "dddddd"]
+    img = outfit_body(rows, stripes, (BEE_HI, BEE, BEE_DK), BEE_BR, BEE_BR, BEE_BR, back=rows, side=rows)
+    img.save("entity", "outfit", "bee_body.png")
+    img = kigu_hood(BEE_HI, BEE, BEE_DK, BEE_BR)
+    # brown bands running over the hood from side to side, behind the face
+    for box, top_rows in ((KIGU_BRIM, (4, 5)), (KIGU_CROWN, (1, 2, 5, 6))):
+        for r in top_rows:
+            depth = box[4]
+            x, y, w, h = box_faces(*box)["top"]
+            img.rect(x, y + r, w, 1, BEE_BR)  # row 0 of the top is the back edge
+            x, y, w, h = box_faces(*box)["right"]
+            img.rect(x + r, y, 1, h, BEE_BR)
+            x, y, w, h = box_faces(*box)["left"]
+            img.rect(x + depth - 1 - r, y, 1, h, BEE_BR)
+    for r in (4, 5):
+        x, y, w, h = box_faces(*KIGU_SIDE_R)["right"]
+        img.rect(x + r, y, 1, h, BEE_BR)
+        x, y, w, h = box_faces(*KIGU_SIDE_L)["left"]
+        img.rect(x + 8 - r, y, 1, h, BEE_BR)
+    for name in ("right", "left", "back"):
+        x, y, w, h = box_faces(*KIGU_TUBE)[name]
+        img.rect(x, y + 2, w, 2, BEE_BR)
+    kigu_face(img, ["YYYYYYYYYYY", "ybwyyyyywby", "ybbyyyyybby"], ["yybbyyyyybbyy", "ddddddddddddd"],
+              dict(stripes, w=rgb("8FD3F0")))
+    sides(img, 0, 42, 1, 3, 1, BEE_BR, None, None, BEE_BR, BEE_BR)
+    sides(img, 6, 42, 1, 1, 1, BEE_BR, None, None, BEE_BR, BEE_BR)
+    for box in ((12, 42, 6, 4, 1), (12, 48, 6, 4, 1)):
+        sides(img, *box, BEE_WING, None, None, BEE_WING, BEE_WING_DK)
+        for name in ("front", "back"):
+            dots(img, box, name, ((1, 1), (2, 2), (3, 1), (4, 2)), BEE_WING_DK)
+    sides(img, 0, 48, 1, 1, 2, BEE_BR, None, None, BEE_BR, BEE_BR)
+    img.save("entity", "outfit", "bee_3d.png")
+
+
+def outfit_axolotl():
+    img = outfit_body(["AAAAAA", "aHHHHa", "aHHHHa", "aHHHHa", "dddddd"],
+                      {"A": AX_HI, "a": AX, "H": AX_HI, "d": AX_DK}, (AX_HI, AX, AX_DK), AX_GILL, AX_DK, AX_GILL)
+    img.save("entity", "outfit", "axolotl_body.png")
+    img = kigu_hood(AX_HI, AX, AX_DK, AX_DK)
+    kigu_face(img, ["AAAAAAAAAAA", "akaaaaaaaka", "akaaaaaaaka"], ["agaakaaakaaga", "aaaaakkkaaaaa"],
+              {"A": AX_HI, "a": AX, "k": INK, "g": AX_GILL})
+    # three feathery stalks a side: the gaps between them are cut out
+    feather = ["gg..", ".ggG", "....", "gggG", "....", ".ggG", "gg.."]
+    for box, out in (((0, 42, 4, 7, 1), 1), ((12, 42, 4, 7, 1), -1)):
+        for name in ("front", "back"):
+            # the front of the left gill grows to the image's right, its back is mirrored
+            flip = (out < 0) != (name == "back")
+            rows = [r[::-1] if flip else r for r in feather]
+            img.grid(*box_faces(*box)[name][:2], rows, {"g": AX_GILL, "G": AX_GILL_DK})
+    tail = (24, 42, 1, 3, 5)
+    sides(img, *tail, AX, AX_GILL, AX_DK, AX_GILL, AX_DK)
+    img.save("entity", "outfit", "axolotl_3d.png")
+
+
+def outfit_frog():
+    img = outfit_body(["GccccG", "gccccg", "gccccg", "gccccg", "dccccd"],
+                      {"g": FR, "G": FR_HI, "c": FR_BELLY, "d": FR_DK}, (FR_HI, FR, FR_DK), FR_DK, FR_BELLY, FR_DK,
+                      back=["GGGGGG", "gdgggg", "ggggdg", "ggdggg", "dddddd"])
+    img.save("entity", "outfit", "frog_body.png")
+    img = kigu_hood(FR_HI, FR, FR_DK, FR_BELLY)
+    img.grid(*box_faces(*KIGU_BRIM)["front"][:2], ["gkgggggggggkg", "cckkkkkkkkkcc"], {"g": FR, "k": INK, "c": FR_BELLY})
+    for points, name, box in ((((3, 4), (9, 6), (6, 2)), "top", KIGU_BRIM), (((2, 2), (6, 4)), "right", KIGU_SIDE_R),
+                              (((2, 4), (6, 2)), "left", KIGU_SIDE_L), (((2, 2), (6, 4)), "back", KIGU_TUBE)):
+        dots(img, box, name, points, FR_DK)
+    for u in (0, 16):
+        eye = (u, 42, 4, 3, 4)
+        sides(img, *eye, FR, FR_HI, FR_DK, FR_HI, FR_DK)
+        img.grid(*box_faces(*eye)["front"][:2], ["GGGG", "cWkc", "ckkc"], {"G": FR_HI, "c": FR_BELLY, "W": WHITE, "k": INK})
+    img.save("entity", "outfit", "frog_3d.png")
+
+
+LAB_SHIRT, LAB_SHIRT_DK, LAB_TIE = rgb("8FC7E8"), rgb("6BA6CC"), rgb("C93434")
+COAT, COAT_SH, COAT_DK = rgb("FFFFFF"), rgb("E6EAEE"), rgb("C3CAD2")
+LENS, LENS_HI, LENS_RIM = rgb("7FD9E8"), rgb("D8FAFF"), rgb("4B5563")
+FLASK, FLASK_HI, GLASS = rgb("62D66B"), rgb("B4F5A8"), rgb("DCEFF5")
+
+
+def outfit_scientist():
+    img = outfit_body(["WsrrsW", "WsrrsW", "WWrsWW", "WWssWW", "ShsshS"],
+                      {"W": COAT, "S": COAT_SH, "s": LAB_SHIRT, "h": COAT_DK, "r": LAB_TIE}, (COAT, COAT, COAT_SH),
+                      COAT_DK, BLACK, BLACK_DK, back=["WWWWWW", "WWWWWW", "WhhhhW", "WWWWWW", "WWWWWW"],
+                      side=["WWWW", "WWWW", "WWWW", "WhhW", "WWWW"])
+    for leg in (LEG_R, LEG_L):  # grey trousers under the coat
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y, w, 2, LENS_RIM)
+        img.rect(*leg["top"], LENS_RIM)
+    img.save("entity", "outfit", "scientist_body.png")
+    img = Img(64, 64)
+    strap = (0, 0, 13, 1, 9)
+    sides(img, *strap, LENS_RIM, None, None, None, None)
+    x, y, w, h = box_faces(*strap)["top"]
+    for r in range(h):
+        for c in range(w):
+            if r in (0, h - 1) or c in (0, w - 1):
+                img.set(x + c, y + r, LENS_RIM)
+    for u in (0, 14):
+        lens = (u, 12, 5, 3, 1)
+        sides(img, *lens, LENS_RIM, None, None, LENS_RIM, LENS_RIM)
+        img.grid(*box_faces(*lens)["front"][:2], ["rrrrr", "rHllr", "rrrrr"], {"r": LENS_RIM, "l": LENS, "H": LENS_HI})
+    sides(img, 28, 12, 1, 1, 1, LENS_RIM, None, None, LENS_RIM, LENS_RIM)
+    tails = (0, 20, 7, 2, 5)
+    sides(img, *tails, COAT, None, COAT_SH, None, None)
+    img.rect(*box_faces(*tails)["front"], CLEAR)
+    img.grid(*box_faces(*tails)["front"][:2], ["WWh.hWW", "SSh.hSS"], {"W": COAT, "S": COAT_SH, "h": COAT_DK})
+    dots(img, tails, "back", ((3, 0), (3, 1)), COAT_DK)  # the vent
+    collar = (0, 28, 7, 1, 5)
+    sides(img, *collar, COAT, None, None, COAT, COAT_SH)
+    img.grid(*box_faces(*collar)["front"][:2], ["WWh.hWW"], {"W": COAT, "h": COAT_DK})
+    sides(img, 16, 36, 1, 1, 1, ASTRO_BLU, None, None, RED, ASTRO_BLU)
+    flask = (0, 36, 3, 2, 2)
+    sides(img, *flask, FLASK, GLASS, None, GLASS, FLASK)
+    dots(img, flask, "back", ((1, 1),), FLASK_HI)
+    sides(img, 10, 36, 1, 1, 1, GLASS, None, None, BROWN, GLASS)
+    img.save("entity", "outfit", "scientist_3d.png")
+
+
 # ------------------------------------------------------------------ profession hats
 # client/BubieJobHatModel.java draws these boxes; HAT_BOXES is the one list of them, in the model's order. The head of
 # the Bubie is the box x -6..6, y -8..0, z -4..4 (screen at z -4): every hat reaches 0.5 below y -8 so it sits on the
@@ -951,5 +1243,13 @@ if __name__ == "__main__":
     outfit_astro_3d()
     outfit_cat_body()
     outfit_cat_3d()
+    outfit_pajama()
+    outfit_robe()
+    outfit_creeper()
+    outfit_enderman()
+    outfit_bee()
+    outfit_axolotl()
+    outfit_frog()
+    outfit_scientist()
     job_hats()
     dj_headphones()

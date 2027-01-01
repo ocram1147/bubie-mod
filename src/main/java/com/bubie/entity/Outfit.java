@@ -15,7 +15,15 @@ public enum Outfit {
     MAID("maid", OutfitSet.MAID, true, false, "FFFDF8", "38333A", "1B181E"),
     WIZARD("wizard", OutfitSet.FANTASY, true, false, "31427A", "1D2547", "F4BF69"),
     ASTRO("astro", OutfitSet.SPACE, true, false, "F5F3EE", "E87A35", "3E6FA8"),
-    CAT("cat", OutfitSet.CUTE, true, false, "4A4352", "F7A8C4", "F4BF69");
+    CAT("cat", OutfitSet.CUTE, true, false, "4A4352", "F7A8C4", "F4BF69"),
+    PAJAMA("pajama", OutfitSet.PAJAMA, true, false, "9DB8EA", "FFF6E0", "FFD97A"),
+    ROBE("robe", OutfitSet.PAJAMA, true, false, "A9E0D0", "FFFDF8", "B9A5E6"),
+    CREEPER("creeper", OutfitSet.KIGURUMI, true, false, "5DB84A", "3C8A33", "16210F"),
+    ENDERMAN("enderman", OutfitSet.KIGURUMI, true, false, "1F1A26", "E07BFA", "7CB04A"),
+    BEE("bee", OutfitSet.KIGURUMI, true, false, "F6C544", "4A2E1C", "DDF0FA"),
+    AXOLOTL("axolotl", OutfitSet.KIGURUMI, true, false, "FBC1E3", "E0609C", "FFE6F4"),
+    FROG("frog", OutfitSet.KIGURUMI, true, false, "6FAE4E", "EBDDA6", "2B2A1C"),
+    SCIENTIST("scientist", OutfitSet.SCIENCE, true, false, "FFFFFF", "8FC7E8", "62D66B");
 
     private final String id;
     private final OutfitSet set;

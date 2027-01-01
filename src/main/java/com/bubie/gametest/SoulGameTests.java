@@ -261,14 +261,14 @@ public class SoulGameTests {
         helper.succeed();
     }
 
-    /** New 3D outfits (Wizard, Astro, Cat) pack/unpack cleanly through Look and save/load by name. */
+    /** Every outfit survives the synced int and the save, without touching the flags packed beside it. */
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 40)
     public static void newOutfitsPackAndLoadCleanly(GameTestHelper helper) {
-        for (Outfit o : new Outfit[]{Outfit.WIZARD, Outfit.ASTRO, Outfit.CAT}) {
-            Look look = Look.DEFAULT.withOutfit(o);
+        for (Outfit o : Outfit.values()) {
+            Look look = Look.DEFAULT.withOutfit(o).withJobHatOverOutfit(true);
             Look unpacked = Look.unpack(look.pack());
             Look loaded = Look.load(look.save());
-            helper.assertTrue(unpacked.outfitType() == o && loaded.outfitType() == o,
+            helper.assertTrue(unpacked.equals(look) && loaded.equals(look) && unpacked.outfitType() == o,
                     "outfit " + o + " failed round-trip (unpacked=" + unpacked.outfitType()
                             + ", loaded=" + loaded.outfitType() + ")");
         }

@@ -250,6 +250,55 @@ public final class ShotDirector {
         steps.add(new Step(wait, r));
     }
 
+    /** -PoutfitShots=all (or ids: pajama,bee): every outfit from the front, the side and the back, and the editor's list. */
+    private static final boolean OUTFITS_ONLY = System.getProperty("bubie.outfitshots") != null;
+
+    private static void outfitSteps(Minecraft mc) {
+        com.bubie.entity.Outfit[] all = com.bubie.entity.Outfit.values();
+        add(200, () -> server(ShotDirector::flatten));
+        add(40, () -> server(p -> {
+            cmd(p, "time set 6000");
+            cmd(p, "gamemode spectator");
+            for (int i = 1; i < all.length; i++) {
+                BubieEntity b = spawn(p, i * 3, 0, 0);
+                b.setLook(com.bubie.entity.Look.DEFAULT.withOutfit(all[i]));
+                b.setMode(Mode.STAY);
+                b.setNoAi(true);
+            }
+        }));
+        add(20, () -> mc.options.hideGui = true);
+        double[][] views = {{0.5, 2.3}, {2.0, 1.5}, {-1.1, -1.9}};
+        String[] names = {"front", "side", "back"};
+        List<String> only = List.of(System.getProperty("bubie.outfitshots", "all").split(","));
+        for (int i = 1; i < all.length; i++) {
+            if (!only.contains("all") && !only.contains(all[i].id())) continue;
+            for (int v = 0; v < views.length; v++) {
+                double dx = i * 3 + 0.5, vx = views[v][0], vz = views[v][1];
+                String name = "outfit_" + all[i].id() + "_" + names[v];
+                add(5, () -> server(p -> look(p, cx + dx + vx, g + 1.15 - p.getEyeHeight(), cz + 0.5 + vz, cx + dx, g + 0.65, cz + 0.5)));
+                add(20, () -> shot(name));
+            }
+        }
+        add(5, () -> mc.options.hideGui = false);
+        add(10, () -> mc.level.getEntitiesOfClass(BubieEntity.class, new AABB(at(3, 0, 0)).inflate(0.8)).stream().findFirst()
+                .ifPresent(b -> {
+                    LookScreen editor = new LookScreen(null, b);
+                    mc.setScreen(editor);
+                    editor.selectTab(1);
+                }));
+        for (int i = 0; i < 4; i++) {
+            int page = i;
+            add(10, () -> {
+                if (!(mc.screen instanceof LookScreen editor)) return;
+                editor.setLook(com.bubie.entity.Look.DEFAULT.withOutfit(all[all.length - 1 - page]));
+                editor.scrollOutfits(page * 150);
+            });
+            add(30, () -> shot("outfit_editor_" + page));
+        }
+        add(20, () -> LOG.info("shots done"));
+        add(20, () -> Minecraft.getInstance().stop());
+    }
+
     /** -PhatShots: the profession hats and the Dummy's log only. */
     private static final boolean HATS_ONLY = System.getProperty("bubie.hatshots") != null;
     private static final JobType[] HAT_JOBS = {JobType.FARMER, JobType.RANCHER, JobType.MINER, JobType.BUILDER,
@@ -526,6 +575,10 @@ public final class ShotDirector {
         }));
         if (DJ_ONLY) {
             djSteps(mc);
+            return;
+        }
+        if (OUTFITS_ONLY) {
+            outfitSteps(mc);
             return;
         }
         if (HATS_ONLY) {

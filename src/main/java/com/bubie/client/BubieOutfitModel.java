@@ -3,6 +3,7 @@ package com.bubie.client;
 import com.bubie.Bubie;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.Outfit;
+import com.bubie.entity.OutfitSet;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -28,6 +29,13 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
     private final ModelPart wizardHat, wizardTip, wizardCollar;
     private final ModelPart astroGear, astroAntenna, astroPack;
     private final ModelPart catEars, catEarLeft, catEarRight, catTail;
+    private final ModelPart nightcap, nightcapHang, nightcapPompom;
+    private final ModelPart sleepMask, robeCollar, robeHem, robeBow, robeBowTails;
+    private final ModelPart kiguHood, kiguCrown, enderBlock;
+    private final ModelPart beeAntennae, beeWings, beeWingLeft, beeWingRight, beeStinger;
+    private final ModelPart axolotlGills, axolotlGillLeft, axolotlGillRight, axolotlTail;
+    private final ModelPart frogEyes;
+    private final ModelPart labGoggles, labCoat, labFlask;
 
     public BubieOutfitModel(ModelPart root) {
         this.root = root;
@@ -54,6 +62,30 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         catEarLeft = catEars.getChild("ear_left");
         catEarRight = catEars.getChild("ear_right");
         catTail = torso.getChild("cat_tail");
+        nightcap = head.getChild("nightcap");
+        nightcapHang = nightcap.getChild("hang");
+        nightcapPompom = nightcapHang.getChild("pompom");
+        sleepMask = head.getChild("sleep_mask");
+        robeCollar = torso.getChild("robe_collar");
+        robeHem = torso.getChild("robe_hem");
+        robeBow = torso.getChild("robe_bow");
+        robeBowTails = robeBow.getChild("tails");
+        kiguHood = head.getChild("kigu_hood");
+        kiguCrown = kiguHood.getChild("crown");
+        enderBlock = torso.getChild("ender_block");
+        beeAntennae = kiguHood.getChild("bee_antennae");
+        beeWings = torso.getChild("bee_wings");
+        beeWingLeft = beeWings.getChild("left");
+        beeWingRight = beeWings.getChild("right");
+        beeStinger = torso.getChild("bee_stinger");
+        axolotlGills = kiguHood.getChild("axolotl_gills");
+        axolotlGillLeft = axolotlGills.getChild("left");
+        axolotlGillRight = axolotlGills.getChild("right");
+        axolotlTail = torso.getChild("axolotl_tail");
+        frogEyes = kiguHood.getChild("frog_eyes");
+        labGoggles = head.getChild("lab_goggles");
+        labCoat = torso.getChild("lab_coat");
+        labFlask = torso.getChild("lab_flask");
     }
 
     public static LayerDefinition createLayer() {
@@ -161,7 +193,103 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
                 PartPose.offsetAndRotation(0.0F, -1.2F, 2.0F, 0.35F, 0.0F, 0.0F));
         tail.addOrReplaceChild("tail_tip",
                 CubeListBuilder.create().texOffs(12, 8).addBox(-0.5F, -2.0F, 3.0F, 1, 2, 1), PartPose.ZERO);
+
+        pajamas(head, torso);
+        kigurumi(head, torso);
+        scientist(head, torso);
         return LayerDefinition.create(mesh, 64, 64);
+    }
+
+    private static PartDefinition group(PartDefinition parent, String name) {
+        return parent.addOrReplaceChild(name, CubeListBuilder.create(), PartPose.ZERO);
+    }
+
+    private static PartDefinition box(PartDefinition parent, String name, int u, int v, float x, float y, float z,
+                                      int w, int h, int d) {
+        return box(parent, name, u, v, x, y, z, w, h, d, PartPose.ZERO);
+    }
+
+    private static PartDefinition box(PartDefinition parent, String name, int u, int v, float x, float y, float z,
+                                      int w, int h, int d, PartPose pose) {
+        return parent.addOrReplaceChild(name, CubeListBuilder.create().texOffs(u, v).addBox(x, y, z, w, h, d), pose);
+    }
+
+    private static void pajamas(PartDefinition head, PartDefinition torso) {
+        // Nightcap: a soft band, then the cap folds over the left side and ends in a pompom beside the monitor.
+        PartDefinition cap = group(head, "nightcap");
+        box(cap, "band", 0, 0, -6.5F, -9.5F, -4.5F, 13, 2, 9);
+        box(cap, "base", 0, 12, -4.5F, -11.5F, -3.5F, 9, 2, 7);
+        box(cap, "middle", 0, 22, -2.0F, -13.5F, -2.5F, 7, 2, 5);
+        box(cap, "bend", 0, 30, 0.0F, -1.0F, -1.5F, 5, 3, 3, PartPose.offsetAndRotation(4.0F, -12.5F, 0.0F, 0.0F, 0.0F, 0.35F));
+        PartDefinition hang = box(cap, "hang", 20, 30, -1.0F, 0.0F, -1.0F, 2, 4, 2, PartPose.offset(8.2F, -11.0F, 0.0F));
+        box(hang, "pompom", 32, 30, -1.5F, 0.0F, -1.5F, 3, 3, 3, PartPose.offset(0.0F, 3.5F, 0.0F));
+
+        // Bathrobe: a sleep mask pushed up over the screen, a plush collar and hem, and the belt tied in front.
+        PartDefinition mask = group(head, "sleep_mask");
+        box(mask, "band", 0, 0, -6.5F, -8.1F, -4.5F, 13, 1, 9);
+        box(mask, "pad", 0, 12, -5.0F, -9.6F, -5.5F, 10, 2, 1);
+        box(torso, "robe_collar", 0, 20, -3.5F, -4.8F, -2.5F, 7, 1, 5);
+        box(torso, "robe_hem", 0, 28, -3.5F, -1.0F, -2.5F, 7, 1, 5);
+        PartDefinition bow = box(torso, "robe_bow", 0, 36, -2.0F, -3.0F, -2.8F, 4, 1, 1);
+        box(bow, "tails", 12, 36, -1.0F, 0.0F, -0.5F, 2, 2, 1, PartPose.offset(0.0F, -2.1F, -2.4F));
+    }
+
+    /**
+     * One hood for every mob: it wraps the CRT and the tube behind it, open in front of the screen, and its crown
+     * carries the mob's face. Each mob paints it in its own texture and adds its own pieces.
+     */
+    private static void kigurumi(PartDefinition head, PartDefinition torso) {
+        PartDefinition hood = group(head, "kigu_hood");
+        box(hood, "brim", 0, 0, -6.5F, -9.5F, -4.5F, 13, 2, 9);
+        box(hood, "side_right", 0, 11, -6.5F, -7.5F, -4.5F, 1, 8, 9);
+        box(hood, "side_left", 20, 11, 5.5F, -7.5F, -4.5F, 1, 8, 9);
+        box(hood, "back", 40, 11, -5.5F, -7.5F, 3.5F, 11, 8, 1);
+        box(hood, "tube", 40, 20, -4.5F, -7.5F, 4.5F, 9, 7, 3);
+        box(hood, "crown", 0, 30, -5.5F, -12.5F, -4.0F, 11, 3, 8);
+
+        // Enderman: it took a grass block, of course.
+        box(torso, "ender_block", 0, 42, -1.5F, -4.2F, 2.0F, 3, 3, 3);
+
+        // Bee: bent antennae, buzzing wings and a stinger.
+        PartDefinition antennae = group(hood, "bee_antennae");
+        for (int side = -1; side <= 1; side += 2) {
+            PartDefinition antenna = box(antennae, side < 0 ? "right" : "left", 0, 42, -0.5F, -3.0F, -0.5F, 1, 3, 1,
+                    PartPose.offsetAndRotation(side * 2.5F, -12.3F, -3.0F, 0.35F, 0.0F, side * 0.15F));
+            box(antenna, "tip", 6, 42, -0.5F, -3.0F, -1.5F, 1, 1, 1);
+        }
+        PartDefinition wings = group(torso, "bee_wings");
+        box(wings, "left", 12, 42, 0.0F, -2.0F, 0.0F, 6, 4, 1, PartPose.offsetAndRotation(0.5F, -3.0F, 2.2F, 0.0F, -0.45F, 0.0F));
+        box(wings, "right", 12, 48, -6.0F, -2.0F, 0.0F, 6, 4, 1, PartPose.offsetAndRotation(-0.5F, -3.0F, 2.2F, 0.0F, 0.45F, 0.0F));
+        box(torso, "bee_stinger", 0, 48, -0.5F, -1.5F, 2.0F, 1, 1, 2);
+
+        // Axolotl: feathery gills swept back from the cheeks and a paddle tail.
+        PartDefinition gills = group(hood, "axolotl_gills");
+        box(gills, "left", 0, 42, 0.0F, -4.0F, 0.0F, 4, 7, 1, PartPose.offsetAndRotation(6.0F, -6.0F, -1.0F, 0.0F, -0.4F, 0.0F));
+        box(gills, "right", 12, 42, -4.0F, -4.0F, 0.0F, 4, 7, 1, PartPose.offsetAndRotation(-6.0F, -6.0F, -1.0F, 0.0F, 0.4F, 0.0F));
+        box(torso, "axolotl_tail", 24, 42, -0.5F, -1.5F, 0.0F, 1, 3, 5, PartPose.offsetAndRotation(0.0F, -2.0F, 1.8F, -0.15F, 0.0F, 0.0F));
+
+        // Frog: no crown, just two big eyes popping out of the top of the hood.
+        PartDefinition eyes = group(hood, "frog_eyes");
+        box(eyes, "right", 0, 42, -6.0F, -12.5F, -4.0F, 4, 3, 4);
+        box(eyes, "left", 16, 42, 2.0F, -12.5F, -4.0F, 4, 3, 4);
+    }
+
+    private static void scientist(PartDefinition head, PartDefinition torso) {
+        // Safety goggles resting above the screen.
+        PartDefinition goggles = group(head, "lab_goggles");
+        box(goggles, "strap", 0, 0, -6.5F, -8.1F, -4.5F, 13, 1, 9);
+        box(goggles, "lens_right", 0, 12, -5.5F, -10.5F, -5.5F, 5, 3, 1);
+        box(goggles, "lens_left", 14, 12, 0.5F, -10.5F, -5.5F, 5, 3, 1);
+        box(goggles, "bridge", 28, 12, -0.5F, -9.5F, -5.2F, 1, 1, 1);
+        // The coat: a collar, pens in the pocket and long tails, open in front.
+        PartDefinition coat = group(torso, "lab_coat");
+        box(coat, "collar", 0, 28, -3.5F, -4.8F, -2.5F, 7, 1, 5);
+        box(coat, "tails", 0, 20, -3.5F, -1.0F, -2.5F, 7, 2, 5);
+        box(coat, "pens", 16, 36, 1.0F, -3.5F, -2.6F, 1, 1, 1);
+        // A flask of something green on its back.
+        PartDefinition flask = group(torso, "lab_flask");
+        box(flask, "body", 0, 36, -1.5F, -3.0F, 2.0F, 3, 2, 2);
+        box(flask, "neck", 10, 36, -0.5F, -4.0F, 2.5F, 1, 1, 1);
     }
 
     @Override
@@ -195,6 +323,17 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         astroPack.visible = outfit == Outfit.ASTRO;
         catEars.visible = outfit == Outfit.CAT && !bareHead;
         catTail.visible = outfit == Outfit.CAT;
+        nightcap.visible = outfit == Outfit.PAJAMA && !bareHead;
+        sleepMask.visible = outfit == Outfit.ROBE && !bareHead;
+        robeCollar.visible = robeHem.visible = robeBow.visible = outfit == Outfit.ROBE;
+        kiguHood.visible = outfit.set() == OutfitSet.KIGURUMI && !bareHead;
+        kiguCrown.visible = outfit != Outfit.FROG;
+        enderBlock.visible = outfit == Outfit.ENDERMAN;
+        beeAntennae.visible = beeWings.visible = beeStinger.visible = outfit == Outfit.BEE;
+        axolotlGills.visible = axolotlTail.visible = outfit == Outfit.AXOLOTL;
+        frogEyes.visible = outfit == Outfit.FROG;
+        labGoggles.visible = outfit == Outfit.SCIENTIST && !bareHead;
+        labCoat.visible = labFlask.visible = outfit == Outfit.SCIENTIST;
         float walk = Math.min(1.0F, limbSwingAmount * 1.4F);
         float sway = Mth.sin(ageInTicks * 0.12F) * 0.07F + Mth.cos(ageInTicks * 0.40F) * 0.05F * walk;
         if (outfit == Outfit.SANTA) {
@@ -219,6 +358,22 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
             if (earCycle < 8.0F) {
                 catEarRight.zRot = Mth.sin(earCycle * 0.8F) * 0.22F;
             }
+        } else if (outfit == Outfit.PAJAMA) {
+            nightcapHang.zRot = -Math.abs(sway) * 1.2F; // outwards only: inwards it would cut into the monitor
+            nightcapHang.xRot = sway * 1.2F;
+            nightcapPompom.xRot = sway * 0.8F;
+        } else if (outfit == Outfit.ROBE) {
+            robeBowTails.xRot = -Math.abs(sway) * 1.6F;
+        } else if (outfit == Outfit.BEE) {
+            // little lazy beats at rest, a buzz while it walks
+            float beat = Mth.sin(ageInTicks * 0.25F) * 0.12F + Mth.sin(ageInTicks * 1.8F) * 0.25F * walk;
+            beeWingLeft.yRot = -0.45F + beat;
+            beeWingRight.yRot = 0.45F - beat;
+            beeAntennae.zRot = sway * 0.25F;
+        } else if (outfit == Outfit.AXOLOTL) {
+            axolotlGillLeft.yRot = -0.4F + sway * 1.6F;
+            axolotlGillRight.yRot = 0.4F - sway * 1.6F;
+            axolotlTail.yRot = Mth.sin(ageInTicks * 0.10F) * 0.25F + Mth.sin(ageInTicks * 0.35F) * 0.25F * walk;
         }
     }
 
