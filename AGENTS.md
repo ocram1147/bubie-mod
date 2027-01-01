@@ -10,9 +10,9 @@ O GitHub é a fonte da verdade. Na máquina, tudo do Bubie fica em `~/www`.
 
 | Repositório | Pasta local | O que é |
 |---|---|---|
-| `yay99857/bubie-mod` (público) | `~/www/bubie-mod` | O mod. **Este repositório** |
-| `yay99857/bubie-private` (privado) | `~/www/bubie-mod/docs/private` | Estratégia, roadmap, outreach, specs antigas. Ignorado pelo git do mod |
-| `yay99857/bubie-pack` (público) | `~/www/bubie-pack` | O modpack Bubie Pack (CurseForge `1801989`) |
+| `ocram1147/bubie-mod` (público) | `~/www/bubie-mod` | O mod. **Este repositório** |
+| `ocram1147/bubie-private` (privado) | `~/www/bubie-mod/docs/private` | Estratégia, roadmap, outreach, specs antigas. Ignorado pelo git do mod |
+| `ocram1147/bubie-pack` (público) | `~/www/bubie-pack` | O modpack Bubie Pack (CurseForge `1801989`) |
 
 - `~/minecraft-repos/bubie-mod` e `~/minecraft-repos/bubie-pack` são cópias antigas. **Não edite.** Se um doc
   antigo mandar trabalhar lá, ignore e use `~/www`.
@@ -76,7 +76,7 @@ Na 1.20.1 as APIs mudam: rede com `SimpleChannel` (não `CustomPacketPayload`/`S
 
 | Comando | O que faz |
 |---|---|
-| `./gradlew build` | Gera `build/libs/bubie-<versão>.jar` |
+| `./gradlew build` | Gera `build/libs/bubie-<loader>-<minecraft>-<versão>.jar` |
 | `./gradlew runClient` | Abre o jogo com o mod |
 | `./gradlew runGameTestServer` | Roda os GameTests (`src/main/java/com/bubie/gametest/`) |
 | `tools/prepare-pack-test.sh` + `./gradlew runPackGameTest` | Os mesmos testes com os mods do Bubie Pack |

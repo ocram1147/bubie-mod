@@ -8,8 +8,8 @@
     "${mod_authors}"
   ],
   "contact": {
-    "sources": "https://github.com/senna1147/bubie-mod",
-    "issues": "https://github.com/senna1147/bubie-mod/issues"
+    "sources": "https://github.com/ocram1147/bubie-mod",
+    "issues": "https://github.com/ocram1147/bubie-mod/issues"
   },
   "license": "${mod_license}",
   "icon": "bubie_logo.png",
