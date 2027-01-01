@@ -13,6 +13,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from build_bp import VERSION
+
 ROOT = Path(__file__).resolve().parent.parent
 RP = ROOT / "packs" / "Bubie_RP"
 BP = ROOT / "packs" / "Bubie_BP"
@@ -236,6 +238,8 @@ def texts():
             old.unlink()
         for locale in locales:
             lines = {**english, **found.get(locale, found.get(SAME_AS.get(locale), {}))}
+            # the game lists an old and a new copy side by side without their versions, so the name says it
+            lines["pack.name"] += " " + ".".join(map(str, VERSION))
             (folder / f"{locale}.lang").write_text("".join(f"{k}={lines[k]}\n" for k in sorted(english)), encoding="utf-8")
         write_json(locales, pack, "texts", "languages.json")
     print(f"text: {len(english)} lines in {len(locales)} languages")

@@ -397,5 +397,5 @@ item.bubie:hard_drive=Disco rigido
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=Stazione senza fili
 pack.description=Un robottino a tubo catodico che lavora per te: taglia, scava, coltiva, estrae, trasporta e fa la guardia.
-pack.name=Bubie
+pack.name=Bubie 3.2.0
 tile.bubie:bubie_station.name=Stazione di Bubie

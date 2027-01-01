@@ -397,5 +397,5 @@ item.bubie:hard_drive=Hard Drive
 item.bubie:solid_state_drive=Solid-State Drive
 item.bubie:wireless_station=Wireless Station
 pack.description=A little CRT robot that works for you: chops, digs, farms, mines, carries and guards.
-pack.name=Bubie
+pack.name=Bubie 3.2.0
 tile.bubie:bubie_station.name=Bubie Station

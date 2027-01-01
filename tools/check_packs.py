@@ -98,6 +98,10 @@ def main():
         for pack in (BP, RP):
             if key not in (pack / "texts" / "en_US.lang").read_text(encoding="utf-8"):
                 err(f"{pack.name}: {key} missing from its texts")
+    version = ".".join(map(str, data[BP / "manifest.json"]["header"]["version"]))
+    for lang, table in tables.items():
+        if not table.get("pack.name", "").endswith(" " + version):
+            err(f"{lang}.lang: pack.name does not say the version {version}")
 
     # ---- items, blocks, entities, recipes
     items = {}
