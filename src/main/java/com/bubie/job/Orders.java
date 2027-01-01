@@ -519,7 +519,7 @@ public final class Orders {
         int free = 0;
         while (free < bot.getUnlockedSlots() && !bot.storage().getItem(free).isEmpty()) free++;
         if (free == bot.getUnlockedSlots()) { waitFor(Status.INVENTORY_FULL); return; }
-        // Pack distinct lines together. Reserve one accepting destination slot per stack in this trip.
+        // Fill up before leaving, up to five stacks. Reserve one accepting destination slot per stack in this trip.
         boolean full = false, loaded = false;
         var reserved = new java.util.HashSet<Integer>();
         for (int i = 0; i < source.getSlots(); i++) {
@@ -527,31 +527,28 @@ public final class Orders {
             int index = bucket(d, peek);
             if (index < 0 || left[index] <= 0) continue;
             int count = Math.min(left[index], Math.min(peek.getCount(), peek.getMaxStackSize()));
-            int destinationSlot = -1;
-            if (split(d)) {
-                int accepted = 0;
-                for (int slot = 0; slot < target.getSlots(); slot++) {
-                    if (reserved.contains(slot)) continue;
-                    int fits = count - target.insertItem(slot, peek.copyWithCount(count), true).getCount();
-                    if (fits > accepted) {
-                        accepted = fits;
-                        destinationSlot = slot;
-                        if (fits == count) break;
-                    }
+            int destinationSlot = -1, accepted = 0;
+            for (int slot = 0; slot < target.getSlots(); slot++) {
+                if (reserved.contains(slot)) continue;
+                int fits = count - target.insertItem(slot, peek.copyWithCount(count), true).getCount();
+                if (fits > accepted) {
+                    accepted = fits;
+                    destinationSlot = slot;
+                    if (fits == count) break;
                 }
-                count = accepted;
-            } else count -= ItemHandlerHelper.insertItemStacked(target, peek.copyWithCount(count), true).getCount();
+            }
+            count = accepted;
             if (count <= 0) { full = true; continue; }
             ItemStack taken = source.extractItem(i, count, false);
             if (taken.isEmpty()) continue;
             bot.storage().setItem(free, taken);
             bot.spendEnergy(1);
-            if (!split(d)) return;
             loaded = true;
             reserved.add(destinationSlot);
             left[index] -= taken.getCount();
             do { free++; } while (free < bot.getUnlockedSlots() && !bot.storage().getItem(free).isEmpty());
             if (free == bot.getUnlockedSlots() || reserved.size() >= samples.length || !bot.hasEnergy()) return;
+            i--; // the same slot may hold more: part of the stack went to another place, or it is a deep one
         }
         if (loaded) return;
         waitFor(full ? Status.CHEST_FULL : Status.NOTHING_TO_DO);

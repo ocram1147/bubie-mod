@@ -474,6 +474,17 @@ public class CourierGameTests {
                 }).thenSucceed();
     }
 
+    /** Four stacks are one trip, not four. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 800)
+    public static void emptyStockIsFilledInOneTrip(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 320), dst = chest(helper, SHOP, 0);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.startSequence().thenWaitUntil(() -> carries(helper, bot, 256))
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecute(() -> logs(helper, src, 64, "store")).thenSucceed();
+    }
+
     /** A furnace never takes its output back, so only what fits may leave it. */
     @GameTest(template = BubieGameTests.FIELD)
     public static void nearlyFullCourierLosesNothing(GameTestHelper helper) {
