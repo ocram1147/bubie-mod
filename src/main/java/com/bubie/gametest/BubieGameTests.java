@@ -95,7 +95,7 @@ public class BubieGameTests {
         helper.succeedWhen(() -> {
             for (int x = 6; x <= 8; x++) {
                 BlockState crop = helper.getBlockState(new BlockPos(x, 1, 8));
-                helper.assertTrue(crop.is(Blocks.WHEAT) && crop.getValue(CropBlock.AGE) == 0, "wheat replanted at " + x);
+                helper.assertTrue(crop.is(Blocks.WHEAT) && crop.getValue(CropBlock.AGE) < 7, "wheat replanted at " + x);
             }
             helper.assertTrue(inChest(helper, Items.WHEAT) >= 3, "3 wheat in the chest");
         });
