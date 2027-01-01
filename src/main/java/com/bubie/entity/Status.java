@@ -17,9 +17,16 @@ public enum Status {
 
     /** Problems the player must fix: the Bubie shows a 404 face and a balloon. */
     public final boolean problem;
-
     Status(boolean problem) {
         this.problem = problem;
+    }
+
+    /** Nothing to do right now: free for a chat with another Bubie. */
+    public boolean calm() {
+        return switch (this) {
+            case IDLE, FOLLOWING, STAYING, CHARGING, RESTING, DONE, NOTHING_TO_DO -> true;
+            default -> false;
+        };
     }
 
     public static Status byId(int id) {

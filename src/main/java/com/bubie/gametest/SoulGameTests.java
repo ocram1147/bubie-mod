@@ -197,6 +197,48 @@ public class SoulGameTests {
         });
     }
 
+    /** A working Courier is not drawn into a chat, and one that starts work drops the chat it was in. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 200)
+    public static void workersDoNotStopToChat(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BubieEntity idle = ownedBubie(helper, player);
+        BubieEntity courier = CourierGameTests.busyCourier(helper, SPOT.east());
+        idle.startChatWith(courier);
+        int[] trips = {0};
+        helper.onEachTick(() -> {
+            if (courier.getStatus().calm()) return;
+            trips[0]++;
+            helper.assertTrue(!courier.canStartChat(), "a busy Courier is free to chat: " + courier.getStatus());
+            if (trips[0] > 2) helper.assertTrue(!courier.isChatting() && !idle.isChatting(), "the chat went on during the job");
+        });
+        helper.runAfterDelay(90, () -> {
+            helper.assertTrue(trips[0] > 20, "the Courier never worked: " + courier.getStatus());
+            helper.succeed();
+        });
+    }
+
+    /** Three Bubies with nothing to do: after a while they chat, one pair at a time. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 500)
+    public static void onePairChatsAtATime(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BubieEntity[] group = {ownedBubie(helper, player), ownedBubie(helper, player), ownedBubie(helper, player), ownedBubie(helper, player)};
+        for (int i = 1; i < group.length; i++) group[i].moveTo(group[0].position().add(i % 2 * 2, 0, i / 2 * 2));
+        long start = helper.getTick();
+        int[] chats = {0};
+        helper.onEachTick(() -> {
+            long talking = java.util.Arrays.stream(group).filter(BubieEntity::isChatting).count();
+            helper.assertTrue(talking <= 2, talking + " Bubies talk at once");
+            if (talking > 0) {
+                chats[0]++;
+                helper.assertTrue(helper.getTick() - start >= 95, "they chat as soon as they stop");
+            }
+        });
+        helper.runAfterDelay(450, () -> {
+            helper.assertTrue(chats[0] > 0, "idle Bubies never chat");
+            helper.succeed();
+        });
+    }
+
     /** Firmware personality round-trips through Bubie NBT and affects petting heal (Shy heals 3 HP). */
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 40)
     public static void firmwareRoundTripAndShyPetHeal(GameTestHelper helper) {

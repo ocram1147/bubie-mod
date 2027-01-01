@@ -28,6 +28,8 @@ public class BubieSocialGoal extends Goal {
     private static final int CHECK_EVERY = 40;
     private static final int GREET_COOLDOWN = 400;
     private static final int CHAT_COOLDOWN = 500;
+    /** Looking for other Bubies costs a search: at most this often. */
+    private static final int GLANCE_COOLDOWN = 200;
     private static final int ALERT_COOLDOWN = 120;
     private static final int ADORE_COOLDOWN = 260;
     private static final double OWNER_RANGE = 5.0;
@@ -42,6 +44,7 @@ public class BubieSocialGoal extends Goal {
     private long nextCheckTick;
     private long lastGreetTick = -GREET_COOLDOWN;
     private long lastChatTick = -CHAT_COOLDOWN;
+    private long lastGlanceTick = -GLANCE_COOLDOWN;
     private long lastAlertTick = -ALERT_COOLDOWN;
     private long lastAdoreTick = -ADORE_COOLDOWN;
     private LivingEntity lookEntity;
@@ -148,19 +151,22 @@ public class BubieSocialGoal extends Goal {
         return true;
     }
 
-    /** Another Bubie is idle nearby: initiate a cute two-turn beep chat, or simply glance at each other. */
+    /**
+     * Another Bubie with nothing to do nearby: a two-turn beep chat, or just a glance. Busy ones are left alone, and in
+     * a group only one pair talks at a time.
+     */
     private boolean chatWithOtherBubie() {
-        AABB around = bubie.getBoundingBox().inflate(OTHER_RANGE);
-        BubieEntity other = bubie.level().getEntitiesOfClass(BubieEntity.class, around,
-                        b -> b != bubie && b.getStatus() != Status.WORKING && b.getStatus() != Status.COLLECTING
-                                && b.getStatus() != Status.NO_ENERGY)
-                .stream().min(Comparator.comparingDouble(bubie::distanceToSqr)).orElse(null);
+        long now = bubie.level().getGameTime();
+        if (now - lastGlanceTick < GLANCE_COOLDOWN || !bubie.canStartChat()) return false;
+        lastGlanceTick = now;
+        var around = bubie.level().getEntitiesOfClass(BubieEntity.class, bubie.getBoundingBox().inflate(OTHER_RANGE), b -> b != bubie);
+        BubieEntity other = around.stream().filter(BubieEntity::canStartChat)
+                .min(Comparator.comparingDouble(bubie::distanceToSqr)).orElse(null);
         if (other == null) return false;
         lookEntity = other;
         bubie.getLookControl().setLookAt(other, 14.0F, 30.0F);
         lookTicks = LOOK_TICKS;
-        long now = bubie.level().getGameTime();
-        if (now - lastChatTick >= CHAT_COOLDOWN && bubie.canStartChat() && other.canStartChat()) {
+        if (now - lastChatTick >= CHAT_COOLDOWN && around.stream().noneMatch(BubieEntity::isChatting)) {
             lastChatTick = now;
             bubie.startChatWith(other);
         }

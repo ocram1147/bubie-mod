@@ -296,6 +296,13 @@ public class CourierGameTests {
         return bots;
     }
 
+    /** A Courier with a long way to go: for tests of what may not disturb it. */
+    static BubieEntity busyCourier(GameTestHelper helper, BlockPos at) {
+        chest(helper, STORE, 256);
+        chest(helper, SHOP, 0);
+        return stocker(helper, at, SHOP, 0);
+    }
+
     private static void setRule(BubieEntity bot, net.minecraft.nbt.CompoundTag rule) {
         var all = new net.minecraft.nbt.CompoundTag();
         all.put("COURIER", rule);

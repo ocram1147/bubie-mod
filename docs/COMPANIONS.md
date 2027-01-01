@@ -22,6 +22,7 @@ Use matching builds on the client and server (network protocol 6). Saved orders 
 - **Fuller trips.** A combined total loads up to five stacks per trip, as separate quantities already did.
 - **Minimum.** With Keep in stock and one total, set a minimum below the target to refill in batches. With 224 and 256 it waits at 225, and from 224 it fills up to 256.
 - **Clearer toasts.** A delivery to another player tells the owner what was delivered and to whom, and tells that player who sent it.
+- **Work before chat.** Bubies only chat after five seconds with nothing to do. A job ends the chat at once, and in a group one pair talks at a time.
 - **No lost cargo.** A Courier takes only what fits in its storage. Before, what a furnace would not take back was lost when its storage was nearly full.
 
 A Courier that was held up can arrive with more than is missing. It keeps the surplus for the next refill. Routes do not check land claims yet.

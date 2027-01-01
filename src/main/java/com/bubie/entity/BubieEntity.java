@@ -460,6 +460,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     public void setStatus(Status status) {
         Status old = getStatus();
         entityData.set(DATA_STATUS, (byte) status.ordinal());
+        if (status.calm() && !old.calm()) calmSince = tickCount;
         if (old != status && status.problem) activity.add("status." + status.ordinal());
         if (old == status || level().isClientSide || tickCount - lastGestureTick < 100) return;
         if (status == Status.DONE) playGesture(Gesture.CELEBRATE);
@@ -840,8 +841,18 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
 
     // ---------------------------------------------------------------- Bubie-to-Bubie chat
 
+    /** How long it must have had nothing to do: a worker that pauses between two trips is not free to talk. */
+    private static final int SETTLED = 100;
+    private int calmSince;
+
+    public boolean isChatting() {
+        return chatTimer > 0;
+    }
+
+    /** Has had nothing to do for a while and stands still. Both sides of a chat must be. */
     public boolean canStartChat() {
-        return chatTimer == 0 && !isBooting() && getDjTrack().isNone() && getStatus() != Status.NO_ENERGY;
+        return chatTimer == 0 && getStatus().calm() && tickCount - calmSince >= SETTLED && !getNavigation().isInProgress()
+                && !isBooting() && getDjTrack().isNone();
     }
 
     /** Initiates a cheerful two-turn beep conversation with another idle Bubie. */
@@ -868,6 +879,12 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
 
     private void tickChat() {
         if (chatTimer <= 0) return;
+        if (!getStatus().calm() || chatPartner != null && !chatPartner.getStatus().calm()) {
+            // work calls one of them: drop the chat, so it never turns the head or waves in the middle of a job
+            chatTimer = 0;
+            chatPartner = null;
+            return;
+        }
         if (chatPartner != null && !chatPartner.isRemoved()) {
             getLookControl().setLookAt(chatPartner, 15.0F, 30.0F);
         }
