@@ -45,6 +45,27 @@ public class ToastGameTests {
     }
 
     @GameTest(template = BubieGameTests.FIELD)
+    public static void toastDeliveryIsASentence(GameTestHelper h) {
+        ToastLayout l = ToastLayout.delivery(s -> s + " delivered", "Bubao", s -> "24x " + s, "Oak Log", s -> "to " + s, "Bob", " · 24/64", FONT);
+        h.assertTrue(l.name().equals("Bubao delivered") && l.detail().equals("24x Oak Log") && l.extra().equals("to Bob · 24/64")
+                && l.height() == ToastLayout.TALL, "Wrong lines: " + l);
+        ToastLayout two = ToastLayout.delivery(s -> s + " delivered", "Bubao", s -> "24x " + s, "Oak Log", null, "", "", FONT);
+        h.assertTrue(two.extra().isEmpty() && two.height() == ToastLayout.HEIGHT, "No other player, still three lines: " + two);
+        h.succeed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD)
+    public static void toastDeliveryCutsNamesNotWords(GameTestHelper h) {
+        ToastLayout l = ToastLayout.delivery(s -> s + " delivered", "Ronaldinha Gaucha da Silva Sauro", s -> "1280x " + s,
+                "Polished Blackstone Brick Stairs", s -> "to " + s, "a_very_long_player_name_here", " · 1280/4096", FONT);
+        h.assertTrue(l.width() <= ToastLayout.MAX_WIDTH && l.name().endsWith("… delivered") && l.detail().startsWith("1280x ")
+                && l.detail().endsWith("…") && l.extra().startsWith("to ") && l.extra().endsWith("… · 1280/4096"), "Words were cut: " + l);
+        for (String line : new String[] {l.name(), l.detail(), l.extra()})
+            h.assertTrue(FONT.applyAsInt(line) <= room(l, true), "Runs into the item: " + line);
+        h.succeed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD)
     public static void toastNeverSplitsAnEmojiOrWideLetter(GameTestHelper h) {
         String name = "\u30d6\u30d3\u30a8".repeat(12) + "\ud83e\udd16".repeat(12);
         for (int room = 0; room < 200; room += 7) {

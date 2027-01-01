@@ -21,6 +21,7 @@ Use matching builds on the client and server (network protocol 6). Saved orders 
 - **Shared deficit.** Couriers that keep the same chest in stock count what the others already carry to it, including either half of a double chest and overlapping filters. The largest target wins, targets are never added up. Cargo stops counting when its Courier is paused, out of energy, unloaded or has come no closer for ten seconds.
 - **Fuller trips.** A combined total loads up to five stacks per trip, as separate quantities already did.
 - **Minimum.** With Keep in stock and one total, set a minimum below the target to refill in batches. With 224 and 256 it waits at 225, and from 224 it fills up to 256.
+- **Clearer toasts.** A delivery to another player tells the owner what was delivered and to whom, and tells that player who sent it.
 - **No lost cargo.** A Courier takes only what fits in its storage. Before, what a furnace would not take back was lost when its storage was nearly full.
 
 A Courier that was held up can arrive with more than is missing. It keeps the surplus for the next refill. Routes do not check land claims yet.

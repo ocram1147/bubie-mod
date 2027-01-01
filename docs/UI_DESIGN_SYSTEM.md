@@ -61,18 +61,21 @@ Rules that follow:
 ## Toasts
 
 A toast (`ReturnToast`) is a small piece of the casing of the Bubie it is about, drawn with the same `casing`, `portrait`
-and `slot` as the menus. It is always 32 high and 160 wide, growing with its words up to 208.
+and `slot` as the menus. It is 32 high, or 43 when a delivery names another player, and 160 wide, growing with its
+words up to 208.
 
 | Region | What | Rule |
 | --- | --- | --- |
 | State light | 2 by 18 lamp in the left edge | The only place the state colour appears. Text and background never take it. |
 | Portrait | The Bubie's own look | The face follows the news: happy, working, a question mark, worried, error. |
-| Words | Name, then one line of what happened | Name in `ink`, the line in `inkSoft`. The line never repeats what the item slot shows. |
-| Item | Slot with the stack's own count | Native item renderer; "1.2k" past 999, "+" for mixed cargo. No slot when there is no item. |
+| Words | Name, then one line of what happened | Name in `ink`, the rest in `inkSoft`. A delivery is a sentence: who delivered, how many of what, and to whom or thanks to whom. |
+| Item | Slot with the stack's own count | Native item renderer; "1.2k" past 999, "+" for mixed cargo. No number on a delivery, the words have it. No slot when there is no item. |
 
 | News | Light | Line |
 | --- | --- | --- |
-| Delivered, to a player, from a player | `GREEN` | "Delivered", "To Bob · 12/24", "From Alice" |
+| Delivered (to a chest or to the owner) | `GREEN` | "Bubao delivered / 24x Oak Log" |
+| Delivered to another player, for the owner | `GREEN` | "Bubao delivered / 24x Oak Log / to Bob · 24/64" |
+| The same, for the player who got it | `GREEN` | "Bubao brought you / 24x Oak Log / Thank Alice" |
 | Heading back | `BLUE` | "Heading back" |
 | Waiting for the player to accept | `WARNING` | "Bob hasn't accepted yet" |
 | The player's inventory is full | `ORANGE` | "Bob has no room · 12/24" |
@@ -85,7 +88,7 @@ and `slot` as the menus. It is always 32 high and 160 wide, growing with its wor
 - The server already limits how often an order reports; see `Orders`.
 - `config/bubie-client.toml`, section `toasts`: `deliveries`, `returns`, `problems`.
 - Words are measured in pixels (`ToastLayout`): the toast widens first, then cuts with "…". The progress is never cut;
-  a long player name gives way before it. `ToastGameTests` covers the edge cases, `UiShots` shows every state.
+  long names give way before it and before the words of a delivery. `ToastGameTests` covers the edge cases, `UiShots` shows every state.
 
 ## Checking a screen
 

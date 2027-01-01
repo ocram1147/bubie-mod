@@ -1,16 +1,18 @@
 package com.bubie.client;
 
 import java.util.function.ToIntFunction;
+import java.util.function.UnaryOperator;
 
 /**
  * Where the words of a Bubie toast go, worked out once when the toast is made or updated. Plain Java with the font
  * passed in as a width function, so the edge cases (long names, wide scripts, big counts) are tested without a client.
  *
- * <p>A toast is always one row high: 32. It is 160 wide and grows with its words up to {@link #MAX_WIDTH}; past that the
+ * <p>News is a name and a line, 32 high. A delivery is a sentence over two lines, or three (43 high) when it says who
+ * the other player is. A toast is 160 wide and grows with its words up to {@link #MAX_WIDTH}; past that the
  * words are cut with an ellipsis, measured in pixels, never by counting characters.
  */
-public record ToastLayout(String name, String detail, String count, int width) {
-    public static final int MIN_WIDTH = 160, MAX_WIDTH = 208, HEIGHT = 32;
+public record ToastLayout(String name, String detail, String extra, String count, int width, int height) {
+    public static final int MIN_WIDTH = 160, MAX_WIDTH = 208, HEIGHT = 32, TALL = 43;
     /** Left edge of the words: after the state light and the portrait. */
     public static final int TEXT_X = 33;
     /** Right margin, and the room an item slot takes with its gap. */
@@ -28,7 +30,30 @@ public record ToastLayout(String name, String detail, String count, int width) {
         int room = total - TEXT_X - side;
         // a long player name gives way before the numbers do
         String line = ellipsize(detail, width, Math.max(0, room - width.applyAsInt(tail))) + tail;
-        return new ToastLayout(ellipsize(name, width, room), ellipsize(line, width, room), item ? count(count, mixed) : "", total);
+        return new ToastLayout(ellipsize(name, width, room), ellipsize(line, width, room), "", item ? count(count, mixed) : "",
+                total, HEIGHT);
+    }
+
+    /**
+     * A delivery: "Bubao delivered", "24x Oak Log", "to Bob · 24/64". The item slot is always there, without a number:
+     * the words have it.
+     *
+     * @param end  the last line around the other player's name, or null for two lines
+     * @param tail what must stay readable after the last line, or ""
+     */
+    public static ToastLayout delivery(UnaryOperator<String> title, String name, UnaryOperator<String> cargo, String item,
+                                       UnaryOperator<String> end, String other, String tail, ToIntFunction<String> width) {
+        int side = TEXT_X + MARGIN + SLOT, room = MAX_WIDTH - side;
+        String first = fit(title, name, width, room), second = fit(cargo, item, width, room);
+        String third = end == null ? "" : fit(end, other, width, room - width.applyAsInt(tail)) + tail;
+        int words = Math.max(width.applyAsInt(first), Math.max(width.applyAsInt(second), width.applyAsInt(third)));
+        return new ToastLayout(first, second, third, "", Math.max(MIN_WIDTH, side + words), end == null ? HEIGHT : TALL);
+    }
+
+    /** The sentence around a name, cutting the name, not the sentence, when it does not fit. */
+    private static String fit(UnaryOperator<String> sentence, String name, ToIntFunction<String> width, int room) {
+        String cut = ellipsize(name, width, Math.max(0, room - width.applyAsInt(sentence.apply(""))));
+        return ellipsize(sentence.apply(cut), width, room);
     }
 
     /** The text, or as much of it as fits in {@code room} pixels followed by "…". Never splits a surrogate pair. */

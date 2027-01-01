@@ -89,25 +89,25 @@ public final class UiShots {
         int plain = ReturnPayload.PLAIN;
         List<List<ReturnPayload>> batches = List.of(
                 List.of(toast("Bubao", 0, coal, 34, false, true, plain, "", 0, 0),
-                        toast("", 2, new ItemStack(Items.RAW_IRON), 64, true, false, plain, "", 0, 0),
                         toast("Bubao", 4, coal, 12, false, true, ReturnPayload.TO_PLAYER, "Bob", 12, 24),
-                        toast("Bubao", 7, new ItemStack(Items.GLOWSTONE_DUST), 16, false, true, ReturnPayload.RECEIVED, "Alice", 0, 0),
-                        toast("Bubao", 6, new ItemStack(Items.DIAMOND), 1, false, true, plain, "", 0, 0)),
+                        toast("Bubao", 7, new ItemStack(Items.GLOWSTONE_DUST), 16, false, true, ReturnPayload.RECEIVED, "Alice", 0, 0)),
+                List.of(toast("", 2, new ItemStack(Items.RAW_IRON), 64, true, false, plain, "", 0, 0),
+                        toast("Bubao", 6, new ItemStack(Items.DIAMOND), 1, false, true, plain, "", 0, 0),
+                        toast("Bubao", 1, new ItemStack(Items.OAK_LOG), 24, false, true, ReturnPayload.RECEIVED, "senna1147", 0, 0)),
                 List.of(toast("Bubao", 0, none, 0, false, false, ReturnPayload.FULL, "Bob", 12, 24),
                         toast("Bubao", 7, none, 0, false, false, ReturnPayload.AWAY, "Bob", 0, 16),
                         toast("Bubao", 1, none, 0, false, false, ReturnPayload.DECLINED, "Bob", 0, 16),
-                        toast("", 2, none, 0, false, false, ReturnPayload.CONSENT, "senna1147", 0, 40)),
+                        toast("", 2, none, 0, false, false, ReturnPayload.CONSENT, "a_very_long_name16", 0, 40)),
                 List.of(toast("Ronaldinha Gaucha da Silva Sauro", 2, new ItemStack(Items.POLISHED_BLACKSTONE_BRICK_STAIRS), 1280, false, true,
                                 ReturnPayload.TO_PLAYER, "a_very_long_name16", 1280, 4096),
-                        toast("\u0411\u0443\u0431\u0438 \u30d6\u30d3\u30a8 \u5c0f\u52a9\u624b", 5, new ItemStack(Items.COBBLESTONE), 40960, true, true, plain, "", 0, 0),
-                        toast("Bubao", 3, none, 0, false, false, ReturnPayload.CONSENT, "a_very_long_name16", 0, 40)),
+                        toast("\u0411\u0443\u0431\u0438 \u30d6\u30d3\u30a8 \u5c0f\u52a9\u624b", 5, new ItemStack(Items.COBBLESTONE), 40960, true, true, plain, "", 0, 0)),
                 List.of(toast("Bubao", 0, coal, 34, false, true, plain, "", 0, 0),
                         toast("Bubao", 7, none, 0, false, false, ReturnPayload.FULL, "Bob", 12, 24),
                         toast("Bubao", 2, coal, 12, false, true, ReturnPayload.TO_PLAYER, "Bob", 12, 24)),
                 List.of(toast("Bubao", 0, coal, 34, false, true, plain, "", 0, 0),
                         toast("Bubao", 7, none, 0, false, false, ReturnPayload.FULL, "Bob", 12, 24),
                         toast("Bubao", 2, coal, 12, false, true, ReturnPayload.TO_PLAYER, "Bob", 12, 24)));
-        int[] scale = {2, 2, 2, 3, 4};
+        int[] scale = {2, 2, 2, 2, 3, 4};
         for (int i = 0; i < batches.size(); i++) {
             int at = i * 170;
             if (t == at) {
@@ -115,7 +115,7 @@ public final class UiShots {
                 mc.resizeDisplay();
             }
             if (t == at + 5) batches.get(i).forEach(ReturnToast::show);
-            if (i == 2 && (t == at + 12 || t == at + 20)) {
+            if (i == 3 && (t == at + 12 || t == at + 20)) {
                 // one Bubie, three transfers of the same item while its toast is up: one toast, counting 12, 24, 36
                 UUID same = new UUID(7, 7);
                 int n = t == at + 12 ? 24 : 36;
