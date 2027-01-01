@@ -17,7 +17,7 @@ import { draw, editArea, facePictures, openBubieMenu, shortStatus } from "./menu
 import { noticesOn, setNotices } from "./notices.js";
 import { isPlain, setPlain } from "./plain.js";
 import { allLivingAt, countOn, report } from "./registry.js";
-import { nearest } from "./scan.js";
+import { known, nearest } from "./scan.js";
 import { iconOf } from "./slots.js";
 import { addFuel, dismantle, nearestStation, setAuto, stationAt } from "./station.js";
 import { blockOf, distSq, now, safe, text, tr } from "./util.js";
@@ -206,7 +206,7 @@ export function useNearestStation(player, b) {
 export function nearestContainer(b) {
     const c = blockOf(b.e.location);
     try {
-        const found = b.e.dimension.getBlocks(new BlockVolume({ x: c.x - 8, y: c.y - 4, z: c.z - 8 }, { x: c.x + 8, y: c.y + 4, z: c.z + 8 }), { includeTypes: CONTAINER_TYPES }, true);
+        const found = b.e.dimension.getBlocks(new BlockVolume({ x: c.x - 8, y: c.y - 4, z: c.z - 8 }, { x: c.x + 8, y: c.y + 4, z: c.z + 8 }), { includeTypes: known(CONTAINER_TYPES) }, true);
         const list = [];
         for (const p of found.getBlockLocationIterator()) list.push({ x: p.x, y: p.y, z: p.z });
         return nearest(list, c, 1)[0];

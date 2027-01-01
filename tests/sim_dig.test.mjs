@@ -54,6 +54,29 @@ test("digger: takes only what its filters say", async () => {
     assertClean("after the digger");
 });
 
+test("digger: with every filter on, as it comes, it digs the ground too", async () => {
+    player._loc = { x: 348.5, y: 64, z: 298.5 };
+    sim.setBlock(349, 64, 299, "minecraft:chest");
+    sim.fill(352, 64, 300, 354, 64, 301, "minecraft:dirt");
+    sim.setBlock(353, 64, 302, "minecraft:dirt_with_roots");
+    const b = await newBubie(player, 350, 63, 299);
+    giveTool(b, "minecraft:iron_shovel");
+    b.setChest([349, 64, 299]);
+    b.setArea([352, 64, 300, 354, 64, 302]);
+    b.setJob(K.Job.DIGGER);
+    b.setMode(K.Mode.WORK);
+    await work(b, () => b.status === K.Status.DONE, 4000, "the digger finishes");
+    for (const [x, z] of [[352, 300], [354, 301], [353, 302]]) assert.equal(sim.block(x, 64, z), "minecraft:air", `${x} ${z} was dug`);
+    assertClean("after the digger of everything");
+});
+
+test("the block names of every search exist in the game", async () => {
+    const { known } = await import("../packs/Bubie_BP/scripts/scan.js");
+    const { CONTAINER_TYPES } = await import("../packs/Bubie_BP/scripts/blocks.js");
+    const { SEARCHED } = await import("../packs/Bubie_BP/scripts/jobs.js");
+    for (const list of [CONTAINER_TYPES, SEARCHED]) assert.deepEqual(list.filter((t) => !known([t]).length), []);
+});
+
 test("miner (vein): mines the ores open to the air, and needs the right pickaxe", async () => {
     player._loc = { x: 398.5, y: 64, z: 398.5 };
     sim.setBlock(399, 64, 399, "minecraft:chest");

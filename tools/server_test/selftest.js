@@ -220,6 +220,12 @@ const SCENES = {
         const n = add(box(a.chest(16, 0, 16)), holds(b));
         check(t >= 0 && n.sand === 32, "digger: 32 sand dug, 32 sand kept", `${show(n)}, ${t} ticks, ${where(b, a)}`);
         check(a.type(20, -1, 21) === "gravel", "digger: gravel was not in its filters");
+        // and as it comes, with every filter on
+        a.fill(26, -1, 17, 28, -1, 18, "dirt");
+        a.set(27, -1, 19, "dirt_with_roots");
+        const c = a.bubie(25, 16, { tool: "iron_shovel", area: [26, -1, 17, 28, -1, 19], job: K.Job.DIGGER });
+        const t2 = await until(() => c.status === K.Status.DONE, 4000, c);
+        check(t2 >= 0 && a.type(26, -1, 17) === "air" && a.type(27, -1, 19) === "air", "digger: with every filter on, the dirt is gone", `${show(holds(c))}, ${t2} ticks, ${where(c, a)}`);
     },
     async quarry(a) {
         a.set(16, 0, 16, "chest");

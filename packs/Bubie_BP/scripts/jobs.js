@@ -520,10 +520,13 @@ const DIG_TYPES = {
     [DigFilter.SAND]: ["minecraft:sand", "minecraft:red_sand"],
     [DigFilter.GRAVEL]: ["minecraft:gravel"],
     [DigFilter.DIRT]: ["minecraft:dirt", "minecraft:grass_block", "minecraft:podzol", "minecraft:coarse_dirt",
-        "minecraft:rooted_dirt", "minecraft:mycelium", "minecraft:grass_path", "minecraft:mud", "minecraft:moss_block",
+        "minecraft:dirt_with_roots", "minecraft:mycelium", "minecraft:grass_path", "minecraft:mud", "minecraft:moss_block",
         "minecraft:farmland"],
     [DigFilter.CLAY]: ["minecraft:clay"],
 };
+
+/** What the jobs look for by name, for the tests: a name the game does not know would be left out quietly. */
+export const SEARCHED = [...FARM_OTHERS, ...NOT_DIGGABLE, ...Object.values(DIG_TYPES).flat()];
 
 export class DigJob extends JobBase {
     /** @param {import("./bubie.js").Bubie} b @param {import("./area.js").Area} area @param {number} filter */

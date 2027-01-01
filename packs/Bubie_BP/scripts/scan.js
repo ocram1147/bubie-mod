@@ -19,6 +19,18 @@ function allTypes() {
     }
 }
 
+/** @type {Set<string> | null} */ let every = null;
+
+/**
+ * The ones of these blocks this version of the game has. One name it does not know makes a whole search throw.
+ * @param {string[]} types
+ */
+export function known(types) {
+    if (!every?.size) every = new Set(allTypes());
+    const all = every;
+    return all.size ? types.filter((t) => !t.startsWith("minecraft:") || all.has(t)) : types;
+}
+
 /** Every log, wood, stem and hyphae block in the game, other add-ons' included. */
 export function logTypes() {
     if (!logs) logs = allTypes().filter(isLog);
@@ -94,8 +106,12 @@ export class Scanner {
         if (box.min.y > box.max.y) return [];
         /** @type {import("@minecraft/server").Vector3[]} */
         const out = [];
+        const look = { ...filter };
+        if (filter.includeTypes) look.includeTypes = known(filter.includeTypes);
+        if (filter.excludeTypes) look.excludeTypes = known(filter.excludeTypes);
+        if (look.includeTypes?.length === 0) return out;
         try {
-            const found = dim.getBlocks(new BlockVolume(box.min, box.max), filter, true);
+            const found = dim.getBlocks(new BlockVolume(box.min, box.max), look, true);
             for (const p of found.getBlockLocationIterator()) out.push({ x: p.x, y: p.y, z: p.z });
         } catch {
             return [];

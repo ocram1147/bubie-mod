@@ -12,7 +12,7 @@ on each side. `again.sh` repeats the whole thing, for what only fails now and th
 
 ## Results
 
-3.2.0 on Bedrock Dedicated Server 1.26.71.1 (2026-12-31): 48 of 48 checks, 20 Bubies at 50 ms a tick.
+3.2.0 on Bedrock Dedicated Server 1.26.71.1 (2027-01-01): 49 of 49 checks, 20 Bubies at 50 ms a tick.
 
 1.1.7 on Bedrock Dedicated Server 1.26.71.1 (2026-12-25), three servers side by side: 40 of 40 checks on each. All jobs,
 every item accounted for, 20 Bubies at 50 ms a tick (what the game aims for), 20 of 20 back after a restart.

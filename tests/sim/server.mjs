@@ -802,6 +802,12 @@ class Dimension {
         for (const k of Object.keys(filter ?? {})) {
             if (!["includeTypes", "excludeTypes", "includePermutations", "excludePermutations", "includeTags", "excludeTags"].includes(k)) problem(`getBlocks: filter field ${k} is not in this API version`);
         }
+        for (const t of [...(filter?.includeTypes ?? []), ...(filter?.excludeTypes ?? [])]) {
+            if (t.startsWith("minecraft:") && !VANILLA_BLOCKS.includes(t)) {
+                problem(`getBlocks: no such block ${t}`);
+                throw new Error(`BlockFilter could not resolve type <${t}>.`);
+            }
+        }
         const a = volume.from, b = volume.to;
         const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), z0 = Math.min(a.z, b.z), z1 = Math.max(a.z, b.z);
         if (y0 < this.heightRange.min || y1 >= this.heightRange.max) {

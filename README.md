@@ -72,7 +72,7 @@ Bedrock add-ons cannot do everything a Java mod can. These are the adaptations:
 | Advancements | A journal, kept per player |
 | Key to highlight Bubies through walls | The tracker (Station menu or Wireless Station) lists where each one is |
 | Bring Me: a Miner or Lumberjack goes out and gathers what you ask for, up to 128 blocks away | **Bring me items**: any Bubie fetches it from the chests within 16 blocks |
-| Remote orders from the Wireless Station | **Call to me**: a loaded Bubie in your dimension drops what it is doing and comes |
+| Remote orders from the Wireless Station | **Call to me**: a loaded Bubie in your dimension drops what it is doing and comes once you stand on the ground |
 | Server config file | `/bubie:config` |
 
 Of Java 3.2.0, not here yet: the GPS map (the Wireless Station lists distance and coordinates), deliveries with filters
@@ -136,7 +136,8 @@ What the tests cannot tell: how the real game moves, draws and sounds. See the c
 
 ## Checking it in the game
 
-Seen on an Android phone so far: loading, placing a Bubie, its menu, Adjust in the world, the Lumberjack and the cards.
+Seen on an Android phone so far: loading, placing a Bubie, its menu, Adjust in the world, the cards, the Station and its
+fuel, Call to me, Bring me items, the Lumberjack, the Digger, a Guard in Follow mode, and a world closed and opened again.
 The rest has only been through the tests. What to look at, most important first:
 
 1. **It loads.** Both packs on, no red errors in the content log (Settings > Creator > Content Log GUI).

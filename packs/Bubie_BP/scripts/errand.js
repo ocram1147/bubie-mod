@@ -8,6 +8,7 @@ import { Face, Gesture, ITEM, Status } from "./const.js";
 import { containerAt } from "./inv.js";
 import { Move } from "./mover.js";
 import { notify } from "./notices.js";
+import { known } from "./scan.js";
 import { blockAt, blockOf, centerOf, distSq, key, now, safe, tr } from "./util.js";
 
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -36,7 +37,7 @@ function boxesNear(b) {
     if (b.homeHere && b.home) list.push(b.home);
     const box = clampToWorld({ min: { x: c.x - RANGE, y: c.y - UP, z: c.z - RANGE }, max: { x: c.x + RANGE, y: c.y + UP, z: c.z + RANGE } }, dim);
     try {
-        const found = dim.getBlocks(new BlockVolume(box.min, box.max), { includeTypes: [...CONTAINER_TYPES, ITEM.STATION] }, true);
+        const found = dim.getBlocks(new BlockVolume(box.min, box.max), { includeTypes: known([...CONTAINER_TYPES, ITEM.STATION]) }, true);
         for (const p of found.getBlockLocationIterator()) list.push({ x: p.x, y: p.y, z: p.z });
     } catch {
         // part of it is not loaded: its own chest will have to do
