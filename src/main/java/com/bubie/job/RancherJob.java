@@ -147,10 +147,12 @@ public class RancherJob extends Job {
         if (herd < HERD_LIMIT) {
             for (int i = 0; i < animals.size(); i++) {
                 if (!(animals.get(i) instanceof Animal a) || !readyToBreed(a) || blocked(a, now)) continue;
-                for (int j = i + 1; j < animals.size(); j++) {
-                    if (!(animals.get(j) instanceof Animal b) || b.getClass() != a.getClass()) continue;
-                    if (!readyToBreed(b) || blocked(b, now)) continue;
-                    Item food = foodFor(a, b);
+                for (int j = 0; j < animals.size(); j++) {
+                    if (j == i || !(animals.get(j) instanceof Animal b) || b.getClass() != a.getClass()) continue;
+                    // one that was fed already waits for its mate: only this one still has to eat
+                    boolean waiting = b.isInLove();
+                    if (!waiting && !readyToBreed(b) || blocked(b, now)) continue;
+                    Item food = foodFor(a, b, waiting ? 1 : 2);
                     if (food != null) return new Task(a.getId(), a.blockPosition(), Kind.FEED, food);
                 }
             }
@@ -167,11 +169,11 @@ public class RancherJob extends Job {
         return until != null && until > now;
     }
 
-    /** The food both animals take that it has at least two of. */
+    /** The food both animals take that it has at least {@code needed} of. */
     @Nullable
-    private Item foodFor(Animal a, Animal b) {
+    private Item foodFor(Animal a, Animal b, int needed) {
         for (Item food : FEED) {
-            if (bubie.count(food) < 2) continue;
+            if (bubie.count(food) < needed) continue;
             ItemStack one = new ItemStack(food);
             if (a.isFood(one) && b.isFood(one)) return food;
         }
