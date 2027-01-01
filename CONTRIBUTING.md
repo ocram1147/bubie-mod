@@ -9,6 +9,15 @@ mudanças grandes, abra uma issue antes para combinar o caminho.
 | `main` | 1.21.1 | NeoForge | 21 |
 | `mc-26.3` | 26.3 | NeoForge | 25 |
 | `forge-1.20.1` | 1.20.1 | Forge | 17 |
+| `fabric-1.21.1` | 1.21.1 | Fabric | 21 |
+| `fabric-26.3` | 26.3 | Fabric | 25 |
+| `fabric-1.20.1` | 1.20.1 | Fabric | 17 |
+
+No máximo três versões do Minecraft ao mesmo tempo: 1.21.1 e 1.20.1 fixas, mais uma vaga para a mais nova (hoje 26.3).
+Para entrar uma, sai uma.
+
+Antes de qualquer versão sair, `tools/test-all.sh` compila e testa as seis branches de uma vez e junta os jars em
+`build/test-all/jars`. Se uma falhar, nada sai.
 
 Todo desenvolvimento começa na `main`. As outras branches recebem a `main` só em versões `X.Y.0` (ou num hotfix de crash
 que também as afete), numa rodada única de port e testes. Abra o PR contra a `main`.
