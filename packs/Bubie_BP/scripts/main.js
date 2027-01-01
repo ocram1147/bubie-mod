@@ -28,6 +28,8 @@ import { distSq, now, safe, sound, text, tr } from "./util.js";
 let players = [];
 /** When each player last tapped something of ours: one tap, one action. @type {Map<string, number>} */
 const lastTap = new Map();
+/** When each last placed a Bubie: in creative the item stays in the hand, and a second tap made two. @type {Map<string, number>} */
+const lastPlaced = new Map();
 /** When the game itself last opened a Station's storage for them. @type {Map<string, number>} */
 const lastStorage = new Map();
 let errors = 0;
@@ -97,6 +99,15 @@ function tick() {
     }
 }
 
+/** @param {Player} player @param {import("@minecraft/server").Block} block @param {string} face */
+function bubiePlaced(player, block, face) {
+    if (now() - (lastPlaced.get(player.id) ?? -100) < 20) return;
+    const msg = placeBubie(player, block, face);
+    if (msg) return say(player, msg);
+    lastPlaced.set(player.id, now());
+    grant(player, "root");
+}
+
 /** @param {import("@minecraft/server").Entity} entity */
 function meet(entity) {
     try {
@@ -131,11 +142,8 @@ function stationTapped(player, target) {
     const block = safe(() => target.dimension.getBlock(s.pos));
     if (held === ITEM.CLIPBOARD && block) clipboardOnBlock(player, block, say);
     else if (held === ITEM.TRACKER) linkTracker(player, target.dimension.id, s.pos, say);
-    else if (held === ITEM.BUBIE && block) {
-        const msg = placeBubie(player, block, "Up");
-        if (msg) say(player, msg);
-        else grant(player, "root");
-    } else openStationMenu(player, s).catch((err) => complain("station menu", err));
+    else if (held === ITEM.BUBIE && block) bubiePlaced(player, block, "Up");
+    else openStationMenu(player, s).catch((err) => complain("station menu", err));
 }
 
 world.beforeEvents.playerInteractWithEntity.subscribe((ev) => {
@@ -190,9 +198,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
         try {
             if (!player.isValid || !block.isValid) return;
             if (held === ITEM.BUBIE) {
-                const msg = placeBubie(player, block, face);
-                if (msg) say(player, msg);
-                else grant(player, "root");
+                bubiePlaced(player, block, face);
             } else if (held === ITEM.CLIPBOARD) {
                 clipboardOnBlock(player, block, say);
             } else if (held === ITEM.TRACKER && block.typeId !== ITEM.STATION) {
@@ -367,6 +373,7 @@ world.afterEvents.playerLeave.subscribe((ev) => {
     forgetPlayer(ev.playerId);
     forgetNotices(ev.playerId);
     lastTap.delete(ev.playerId);
+    lastPlaced.delete(ev.playerId);
     lastStorage.delete(ev.playerId);
     players = players.filter((p) => p.isValid && p.id !== ev.playerId);
 });

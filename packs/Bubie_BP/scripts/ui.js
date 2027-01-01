@@ -532,6 +532,23 @@ function callable(b, player) {
 }
 
 /**
+ * Which Bubie? Numbered, as many share a name; with only one there is nothing to ask.
+ * @param {Player} player @param {import("@minecraft/server").RawMessage} title
+ * @param {ReturnType<typeof allLivingAt>} list @param {() => any} back @param {(b: Bubie) => void} run
+ */
+async function pickBubie(player, title, list, back, run) {
+    /** @param {number} i */
+    const go = (i) => {
+        const b = bubies.get(list[i][1].id);
+        if (b) run(b);
+        else say(player, tr("bubie.be.too_far"));
+    };
+    if (list.length === 1) return go(0);
+    await menu(player, { title, back, body: trackerLines(player, list).map((line, i) => text("§f" + (i + 1) + "  ", line)),
+        items: list.map(([, sight], i) => ({ text: (i + 1) + "  " + short(sight.n || "Bubie", 14), run: () => go(i) })) });
+}
+
+/**
  * The menu of a Station: its fuel, who lives there, and taking it away.
  * @param {Player} player @param {import("./station.js").Station} s
  * @param {boolean} remote opened from a Wireless Station: no picking it up from afar
@@ -560,18 +577,23 @@ export async function openStationMenu(player, s, remote = false) {
             return again();
         } },
     ];
-    for (const [, sight] of living) {
+    // a loaded one drops what it is doing and comes; one already following needs no call
+    const calls = living.filter(([, sight]) => {
         const b = bubies.get(sight.id);
-        // a loaded one drops what it is doing and comes; one already following needs no call
-        if (b && callable(b, player)) items.push({ text: text(tr("bubie.m.l.call"), ": " + short(b.name, 10)), icon: "bring", run: () => {
-            if (!callable(b, player)) return say(player, tr("bubie.be.too_far"));
-            b.setMode(Mode.FOLLOW);
-            say(player, text("§e" + b.name + "§r: ", tr("bubie.notice.coming")));
-        } });
-        if (b && b.e.isValid && b.canCommand(player)) items.push({ text: text(tr("bubie.be.cam"), ": " + short(b.name, 10)), icon: "cam", run: () => {
-            startCam(player, b);
-        } });
-    }
+        return !!b && callable(b, player);
+    });
+    if (calls.length) items.push({ text: tr("bubie.m.l.call"), icon: "bring", run: () => pickBubie(player, tr("bubie.m.l.call"), calls, again, (b) => {
+        if (!callable(b, player)) return say(player, tr("bubie.be.too_far"));
+        b.setMode(Mode.FOLLOW);
+        say(player, text("§e" + b.name + "§r: ", tr("bubie.notice.coming")));
+    }) });
+    const seen = living.filter(([, sight]) => {
+        const b = bubies.get(sight.id);
+        return !!b && b.e.isValid && b.canCommand(player);
+    });
+    if (seen.length) items.push({ text: tr("bubie.be.cam"), icon: "cam", run: () => pickBubie(player, tr("bubie.be.cam"), seen, again, (b) => {
+        startCam(player, b);
+    }) });
     if (!remote) {
         items.unshift({ text: tr("bubie.m.tab.items"), icon: "chest", run: () => stationItems(player, s) });
         items.push({ text: tr("bubie.m.l.take"), icon: "pack", run: () => {

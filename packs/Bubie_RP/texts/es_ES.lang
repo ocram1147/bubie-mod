@@ -397,5 +397,5 @@ item.bubie:hard_drive=Disco Duro
 item.bubie:solid_state_drive=Disco SSD
 item.bubie:wireless_station=Estación Inalámbrica
 pack.description=Un robotito con pantalla de tubo que trabaja para ti: tala, cava, cultiva, mina, carga y vigila.
-pack.name=Bubie 3.2.1
+pack.name=Bubie 3.2.2
 tile.bubie:bubie_station.name=Estación de Bubie

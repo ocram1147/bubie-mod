@@ -166,6 +166,47 @@ test("called from the Wireless Station, a working Bubie drops its work and comes
     assertClean("after the call");
 });
 
+test("with several Bubies the Station has one camera button and one call button, and then asks which", async () => {
+    const s = stationAt(dim, { x: 100, y: 64, z: 100 });
+    const mode = player._mode;
+    player._mode = "Creative";
+    const mine = () => dim.getEntities({ type: "bubie:bubie" }).length;
+    const before = mine();
+    player.hold(new ItemStack("bubie:bubie", 1));
+    await sim.run(30);
+    await sim.tapBlock(player, 103, 63, 103);
+    await sim.run(10);
+    await sim.tapBlock(player, 104, 63, 103);
+    await sim.run(2);
+    assert.equal(mine(), before + 1, "a second tap right after the first makes no second Bubie");
+    player._mode = mode;
+    const two = [...bubies.values()].at(-1);
+    two.setHome([100, 64, 100]);
+    for (const x of [b, two]) {
+        x.setJob(K.Job.MINER);
+        x.setMode(K.Mode.WORK);
+    }
+    await sim.run(60); // both report where they are
+    const count = (form, key) => JSON.stringify(form.buttons).split(key).length - 1;
+    for (const key of ["bubie.be.cam", "bubie.m.l.call"]) {
+        sim.forms.length = 0;
+        let step = 0;
+        sim.onForm = (_p, form) => {
+            if (step++ === 0) return { selection: buttonOf(form, key) };
+            return { selection: buttonOf(form, "2  " + two.name) };
+        };
+        await ui.openStationMenu(player, s, true);
+        sim.onForm = null;
+        assert.equal(count(sim.forms[0], key), 1, key + ": one button for all of them");
+        assert.equal(sim.forms.length, 2, key + ": then the list");
+        assert.ok(count(sim.forms[1], "1  ") >= 1 && count(sim.forms[1], "2  ") >= 1, key + ": both are in it");
+    }
+    assert.deepEqual([b.d.mode, two.d.mode], [K.Mode.WORK, K.Mode.FOLLOW], "only the one picked comes");
+    two.e.remove();
+    await sim.run(40);
+    assertClean("after picking one of two");
+});
+
 test("touch: a tap on the Station arrives as a hit, and opens it instead of picking it up", async () => {
     const s = stationAt(dim, { x: 100, y: 64, z: 100 });
     const box = s.e._inv, before = box.count("minecraft:cobblestone");

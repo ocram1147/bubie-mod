@@ -397,5 +397,5 @@ item.bubie:hard_drive=Жёсткий диск
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=Беспроводная станция
 pack.description=Маленький робот с кинескопом, который работает на тебя: рубит, копает, выращивает, добывает, носит и охраняет.
-pack.name=Bubie 3.2.1
+pack.name=Bubie 3.2.2
 tile.bubie:bubie_station.name=Станция Bubie
