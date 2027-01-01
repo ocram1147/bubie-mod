@@ -75,6 +75,7 @@ words up to 208.
 | --- | --- | --- |
 | Delivered (to a chest or to the owner) | `GREEN` | "Bubao delivered / 24x Oak Log" |
 | Delivered to another player, for the owner | `GREEN` | "Bubao delivered / 24x Oak Log / to Bob · 24/64" |
+| On its way, for the player who will get it (over 16 blocks, at most every 30 s) | `BLUE` | "Bubao is on its way / 24x Oak Log / arrives in ~20 s" |
 | The same, for the player who got it | `GREEN` | "Bubao brought you / 24x Oak Log / Thank Alice" |
 | Heading back | `BLUE` | "Heading back" |
 | Waiting for the player to accept | `WARNING` | "Bob hasn't accepted yet" |

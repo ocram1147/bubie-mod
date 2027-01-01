@@ -41,6 +41,11 @@ public final class Orders {
     private long closerAt;
     /** Why the delivery waits, already told to the owner in a toast (a ReturnPayload kind), or 0. */
     private int told;
+    /** The player waiting for this cargo knows it is coming; and when the next trip may be announced. */
+    private boolean announced;
+    private long nextAnnounce;
+    /** Closer than this the player sees it coming. */
+    private static final double ANNOUNCE_FROM = 16;
 
     public final BringOrder bring;
     public Orders(BubieEntity bot) {
@@ -370,6 +375,35 @@ public final class Orders {
         bot.getNavigation().stop();
         bot.runner().reset();
         nextTick = 0;
+        announced = false;
+    }
+
+    /** Tells the player who will get the cargo that it is on its way and about when it arrives: once a trip, not for short ones. */
+    private void announce(ServerPlayer player, CompoundTag d, long now) {
+        if (announced || bot.getStatus() != Status.DEPOSITING) return;
+        announced = true;
+        double distance = Math.sqrt(bot.distanceToSqr(player));
+        if (distance < ANNOUNCE_FROM || now < nextAnnounce) return;
+        nextAnnounce = now + 600;
+        ItemStack icon = ItemStack.EMPTY;
+        int count = 0;
+        boolean mixed = false;
+        for (int i = 0; i < bot.getUnlockedSlots(); i++) {
+            ItemStack cargo = bot.storage().getItem(i);
+            if (bucket(d, cargo) < 0) continue;
+            if (icon.isEmpty()) icon = cargo.copyWithCount(1);
+            if (ItemStack.isSameItemSameComponents(icon, cargo)) count += cargo.getCount();
+            else mixed = true;
+        }
+        var path = bot.getNavigation().getPath();
+        if (path != null && path.canReach()) distance = Math.max(distance, path.getNodeCount() - path.getNextNodeIndex());
+        PacketDistributor.sendToPlayer(player, ReturnPayload.onTheWay(bot, icon, count, mixed, secondsFor(distance)));
+    }
+
+    /** About how long this Bubie walks that far, in seconds. A mob covers 2.16 times its speed squared each tick. */
+    public int secondsFor(double blocks) {
+        double speed = bot.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        return (int) Math.ceil(blocks / Math.max(0.1, 20 * 2.16 * speed * speed));
     }
 
     /** A player gets a delivery if they could command this Bubie anyway, or have accepted deliveries from its owner. */
@@ -490,7 +524,10 @@ public final class Orders {
             ItemStack cargo = bot.storage().getItem(i);
             int index = bucket(d, cargo);
             if (index < 0 || left[index] <= 0) continue;
-            if (!approach(dest == null ? player.position() : Vec3.atCenterOf(dest), Status.DEPOSITING)) return;
+            if (!approach(dest == null ? player.position() : Vec3.atCenterOf(dest), Status.DEPOSITING)) {
+                if (player instanceof ServerPlayer to) announce(to, d, now);
+                return;
+            }
             int count = Math.min(left[index], cargo.getCount());
             ItemStack offer = cargo.copyWithCount(count);
             offer = ItemHandlerHelper.insertItemStacked(target, offer, false);
@@ -574,6 +611,7 @@ public final class Orders {
             bot.storage().setItem(free, taken);
             bot.spendEnergy(1);
             loaded = true;
+            announced = false;
             reserved.add(destinationSlot);
             left[index] -= taken.getCount();
             do { free++; } while (free < bot.getUnlockedSlots() && !bot.storage().getItem(free).isEmpty());

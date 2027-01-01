@@ -78,6 +78,8 @@
   "bubie.toast.cargo.mixed": "%sx %s y más",
   "bubie.toast.to": "a %s",
   "bubie.toast.thanks": "Dale las gracias a %s",
+  "bubie.toast.onway": "%s está en camino",
+  "bubie.toast.eta": "llega en ~%s",
   "bubie.toast.returning": "De regreso",
   "bubie.status.no_recipient": "No alcanza al jugador",
   "bubie.status.no_recipient.help": "El jugador de esta entrega está desconectado, en otra dimensión o a más de 128 bloques. Espera con la carga.",

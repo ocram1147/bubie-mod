@@ -18,7 +18,7 @@ public final class BubieClientConfig {
                         "or its Station. Off: it only outlines the area, chest and home for ten seconds.")
                 .define("worldView", true);
         b.comment("The little notices from your Bubies in the corner of the screen. Each kind can be switched off.").push("toasts");
-        TOAST_DELIVERIES = b.comment("A Bubie handed something over: to you, to another player, or from another player's Bubie to you.")
+        TOAST_DELIVERIES = b.comment("A Bubie handed something over, or is on its way to you with it: to you, to another player, or from another player's Bubie to you.")
                 .define("deliveries", true);
         TOAST_RETURNS = b.comment("A Bubie is heading back with what it gathered.").define("returns", true);
         TOAST_PROBLEMS = b.comment("A delivery cannot go on: no room, the player is away, or has not accepted yet.")

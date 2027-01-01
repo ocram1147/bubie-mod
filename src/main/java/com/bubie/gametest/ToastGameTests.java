@@ -66,6 +66,30 @@ public class ToastGameTests {
     }
 
     @GameTest(template = BubieGameTests.FIELD)
+    public static void toastTimesAreRough(GameTestHelper h) {
+        h.assertTrue(ToastLayout.about(1).equals("5 s") && ToastLayout.about(18).equals("20 s") && ToastLayout.about(89).equals("90 s")
+                && ToastLayout.about(90).equals("2 min") && ToastLayout.about(125).equals("2 min"), "Wrong time text");
+        h.succeed();
+    }
+
+    /** The promised time is about what the walk takes. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 200)
+    public static void arrivalTimeMatchesTheWalk(GameTestHelper h) {
+        BubieGameTests.floor(h, net.minecraft.world.level.block.Blocks.STONE);
+        var bot = CourierGameTests.busyCourier(h, new net.minecraft.core.BlockPos(3, 1, 3));
+        double[] from = {0};
+        long[] at = {0};
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(bot.getStatus() == com.bubie.entity.Status.DEPOSITING, "not loaded yet"))
+                .thenExecuteAfter(10, () -> { from[0] = bot.getX(); at[0] = h.getTick(); })
+                .thenWaitUntil(() -> h.assertTrue(Math.abs(bot.getX() - from[0]) >= 4, "still walking"))
+                .thenExecute(() -> {
+                    double took = (h.getTick() - at[0]) / 20.0, real = took * 50 / Math.abs(bot.getX() - from[0]);
+                    int told = bot.orders().secondsFor(50);
+                    h.assertTrue(Math.abs(told - real) < 4, "50 blocks: told " + told + " s, takes " + real);
+                }).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD)
     public static void toastNeverSplitsAnEmojiOrWideLetter(GameTestHelper h) {
         String name = "\u30d6\u30d3\u30a8".repeat(12) + "\ud83e\udd16".repeat(12);
         for (int room = 0; room < 200; room += 7) {

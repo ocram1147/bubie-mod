@@ -62,7 +62,7 @@ public final class ReturnToast implements Toast {
     /** Shows the news, or rewrites the toast this Bubie already has on screen. Honours the player's toast settings. */
     public static void show(ReturnPayload payload) {
         boolean wanted = payload.waiting() ? BubieClientConfig.TOAST_PROBLEMS.get()
-                : payload.delivered() ? BubieClientConfig.TOAST_DELIVERIES.get() : BubieClientConfig.TOAST_RETURNS.get();
+                : payload.delivered() || payload.kind() == ReturnPayload.ON_THE_WAY ? BubieClientConfig.TOAST_DELIVERIES.get() : BubieClientConfig.TOAST_RETURNS.get();
         if (!wanted) return;
         var toasts = Minecraft.getInstance().getToasts();
         ReturnToast shown = toasts.getToast(ReturnToast.class, payload.sender());
@@ -105,6 +105,11 @@ public final class ReturnToast implements Toast {
         // the order so far, when this is only a part of it
         boolean partial = p.goal() > 0 && (p.waiting() ? p.done() > 0 : p.done() < p.goal() || p.done() != total);
         String progress = partial ? " · " + p.done() + "/" + p.goal() : "";
+        if (p.kind() == ReturnPayload.ON_THE_WAY) {
+            layout = ToastLayout.delivery(s -> text("onway", s), name, s -> text(p.mixed() ? "cargo.mixed" : "cargo", total, s),
+                    icon.getHoverName().getString(), s -> text("eta", s), ToastLayout.about(p.done()), "", font::width);
+            return;
+        }
         if (p.delivered()) {
             boolean received = p.kind() == ReturnPayload.RECEIVED;
             boolean other = (received || p.kind() == ReturnPayload.TO_PLAYER) && !p.other().isBlank();

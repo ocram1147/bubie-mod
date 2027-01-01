@@ -22,16 +22,17 @@ public record ReturnPayload(UUID sender, String name, int look, int face, ItemSt
     /**
      * What the toast is about: {@link #PLAIN} is a trip home or a hand-over to the owner; {@link #TO_PLAYER} tells the
      * owner who got it and {@link #RECEIVED} tells that player who sent it ({@code other} is the other player's name);
-     * the rest say why a delivery to a player is waiting. {@code done} of {@code goal} is the order so far, 0 for none.
+     * the next four say why a delivery to a player is waiting, and {@link #ON_THE_WAY} tells the player who
+     * will get it that it left, with {@code done} the seconds it will take. Otherwise {@code done} of {@code goal} is the order so far, 0 for none.
      */
-    public static final int PLAIN = 0, TO_PLAYER = 1, RECEIVED = 2, FULL = 3, AWAY = 4, CONSENT = 5, DECLINED = 6;
+    public static final int PLAIN = 0, TO_PLAYER = 1, RECEIVED = 2, FULL = 3, AWAY = 4, CONSENT = 5, DECLINED = 6, ON_THE_WAY = 7;
 
     public ReturnPayload(UUID sender, String name, int look, int face, ItemStack icon, int count, boolean mixed, boolean delivered) {
         this(sender, name, look, face, icon, count, mixed, delivered, PLAIN, "", 0, 0);
     }
 
     public boolean waiting() {
-        return kind >= FULL;
+        return kind >= FULL && kind <= DECLINED;
     }
 
     public static final Type<ReturnPayload> TYPE = new Type<>(Bubie.id("returning"));
@@ -90,6 +91,11 @@ public record ReturnPayload(UUID sender, String name, int look, int face, ItemSt
         String name = robot.hasCustomName() ? robot.getName().getString() : "";
         return new ReturnPayload(robot.getUUID(), name.substring(0, Math.min(128, name.length())),
                 robot.getLook().pack(), robot.getFace().ordinal(), icon, count, false, true);
+    }
+
+    public static ReturnPayload onTheWay(BubieEntity robot, ItemStack icon, int count, boolean mixed, int seconds) {
+        ReturnPayload base = delivered(robot, icon, count);
+        return new ReturnPayload(base.sender, base.name, base.look, base.face, icon, count, mixed, false, ON_THE_WAY, "", seconds, 0);
     }
 
     /** A delivery to or from another player, or the reason one is waiting (see the kinds above). */

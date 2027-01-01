@@ -50,6 +50,11 @@ public record ToastLayout(String name, String detail, String extra, String count
         return new ToastLayout(first, second, third, "", Math.max(MIN_WIDTH, side + words), end == null ? HEIGHT : TALL);
     }
 
+    /** A rough time: "20 s" in steps of five, "2 min" from a minute and a half on. */
+    public static String about(int seconds) {
+        return seconds < 90 ? Math.max(5, (seconds + 2) / 5 * 5) + " s" : (seconds + 30) / 60 + " min";
+    }
+
     /** The sentence around a name, cutting the name, not the sentence, when it does not fit. */
     private static String fit(UnaryOperator<String> sentence, String name, ToIntFunction<String> width, int room) {
         String cut = ellipsize(name, width, Math.max(0, room - width.applyAsInt(sentence.apply(""))));

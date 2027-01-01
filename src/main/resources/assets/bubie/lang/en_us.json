@@ -78,6 +78,8 @@
   "bubie.toast.cargo.mixed": "%sx %s and more",
   "bubie.toast.to": "to %s",
   "bubie.toast.thanks": "Thank %s",
+  "bubie.toast.onway": "%s is on its way",
+  "bubie.toast.eta": "arrives in ~%s",
   "bubie.toast.returning": "Heading back",
   "bubie.status.no_recipient": "Can't reach the player",
   "bubie.status.no_recipient.help": "The player this delivery is for is offline, in another dimension or more than 128 blocks away. It waits with the cargo.",
