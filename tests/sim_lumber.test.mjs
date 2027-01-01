@@ -17,7 +17,7 @@ function tree(x, z, height = 5, type = "oak") {
 }
 
 test("lumberjack", async () => {
-    const player = newPlayer("Senna", 98.5, 64, 98.5);
+    const player = newPlayer("ocram1147", 98.5, 64, 98.5);
     sim.setBlock(100, 64, 100, "minecraft:chest");
     const logs = tree(105, 100) + tree(103, 106, 6, "birch") + tree(96, 104, 4);
     // a log cabin wall: logs touching planks, no leaves: it must be left alone

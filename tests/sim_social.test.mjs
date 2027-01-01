@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { K, ItemStack, assertClean, newBubie, newPlayer, sim } from "./helpers.mjs";
 
-const player = newPlayer("Senna", 98.5, 64, 98.5);
+const player = newPlayer("ocram1147", 98.5, 64, 98.5);
 const hud = await import("../packs/Bubie_BP/scripts/hud.js");
 let a, b;
 

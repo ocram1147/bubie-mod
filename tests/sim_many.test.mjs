@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { K, ItemStack, assertClean, bubies, cfg, giveTool, newBubie, newPlayer, sim } from "./helpers.mjs";
 
-const player = newPlayer("Senna", 100.5, 64, 100.5);
+const player = newPlayer("ocram1147", 100.5, 64, 100.5);
 cfg.maxPerPlayer = 64;
 
 function tree(x, z, height) {

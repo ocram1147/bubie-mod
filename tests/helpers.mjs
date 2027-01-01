@@ -25,7 +25,7 @@ export function assertClean(what = "") {
     assert.deepEqual(swallowed, [], "swallowed errors " + what);
 }
 
-export function newPlayer(name = "Senna", x = 0.5, y = 64, z = 0.5) {
+export function newPlayer(name = "ocram1147", x = 0.5, y = 64, z = 0.5) {
     return sim.addPlayer(name, { x, y, z });
 }
 

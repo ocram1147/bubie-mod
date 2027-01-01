@@ -5,7 +5,7 @@ import { buttonOf, ItemStack, K, assertClean, newBubie, newPlayer, sim } from ".
 
 const { openBubieMenu } = await import("../packs/Bubie_BP/scripts/menu.js");
 const { cfg } = await import("../packs/Bubie_BP/scripts/config.js");
-const player = newPlayer("Senna", 98.5, 64, 98.5);
+const player = newPlayer("ocram1147", 98.5, 64, 98.5);
 const b = await newBubie(player, 100, 63, 100);
 const out = {};
 

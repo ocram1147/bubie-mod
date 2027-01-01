@@ -1,6 +1,6 @@
 # Bubie for Minecraft Bedrock
 
-The Bedrock Edition version of [Bubie](https://github.com/senna1147/bubie-mod) (a Java mod): a little CRT robot
+The Bedrock Edition version of [Bubie](https://github.com/ocram1147/bubie-mod) (a Java mod): a little CRT robot
 that follows you, stays, or works: Lumberjack, Digger, Quarry, Farmer, Miner, Collector, Courier, Guard, Rancher
 and Dummy. It is an add-on (a behavior pack and a resource pack) written against the stable Script API.
 

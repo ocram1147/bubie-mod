@@ -18,7 +18,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RP = os.path.join(ROOT, "packs", "Bubie_RP")
 BP = os.path.join(ROOT, "packs", "Bubie_BP")
-JAVA = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(ROOT), "senna1147", "bubie-mod")
+JAVA = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(ROOT), "ocram1147", "bubie-mod")
 ASSETS = os.path.join(JAVA, "src", "main", "resources", "assets", "bubie")
 TEX = os.path.join(ASSETS, "textures")
 

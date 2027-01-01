@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { K, ItemStack, assertClean, bubies, cfg, giveTool, newBubie, newPlayer, sim, swallowed } from "./helpers.mjs";
 
-const player = newPlayer("Senna", 98.5, 64, 98.5);
+const player = newPlayer("ocram1147", 98.5, 64, 98.5);
 
 async function statuses(b, ticks) {
     const seen = new Set();

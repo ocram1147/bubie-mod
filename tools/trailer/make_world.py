@@ -33,7 +33,7 @@ def level_dat():
     return struct.pack("<ii", 10, len(body)) + body
 
 
-own = lambda name: str(uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/senna1147/bubie-mod/trailer/" + name))
+own = lambda name: str(uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/ocram1147/bubie-mod/trailer/" + name))
 with tempfile.TemporaryDirectory() as t:
     t = Path(t)
     bp, rp = t / "behavior_packs/bubie_tr", t / "resource_packs/bubie_tr"

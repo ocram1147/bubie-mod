@@ -39,7 +39,7 @@ def manifests():
             {"module_name": "@minecraft/server", "version": SERVER_API},
             {"module_name": "@minecraft/server-ui", "version": SERVER_UI_API},
         ],
-        "metadata": {"authors": ["Senna"], "license": "MIT", "url": "https://github.com/senna1147/bubie-mod"},
+        "metadata": {"authors": ["ocram1147"], "license": "MIT", "url": "https://github.com/ocram1147/bubie-mod"},
     }, BP, "manifest.json")
     write_json({
         "format_version": 2,
@@ -47,7 +47,7 @@ def manifests():
                    "min_engine_version": MIN_ENGINE},
         "modules": [{"type": "resources", "uuid": RP_RES, "version": VERSION}],
         "dependencies": [{"uuid": BP_UUID, "version": VERSION}],
-        "metadata": {"authors": ["Senna"], "license": "MIT", "url": "https://github.com/senna1147/bubie-mod"},
+        "metadata": {"authors": ["ocram1147"], "license": "MIT", "url": "https://github.com/ocram1147/bubie-mod"},
     }, RP, "manifest.json")
 
 

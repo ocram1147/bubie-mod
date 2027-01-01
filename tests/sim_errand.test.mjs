@@ -5,7 +5,7 @@ import { K, ItemStack, assertClean, buttonOf, giveTool, newBubie, newPlayer, sim
 
 const ui = await import("../packs/Bubie_BP/scripts/ui.js");
 const { startErrand, stockAround } = await import("../packs/Bubie_BP/scripts/errand.js");
-const player = newPlayer("Senna", 0.5, 64, 0.5);
+const player = newPlayer("ocram1147", 0.5, 64, 0.5);
 const near = (b, d) => Math.hypot(b.e.location.x - player.location.x, b.e.location.z - player.location.z) <= d;
 const textOf = (m) => JSON.stringify(m ?? "");
 const fillChest = (x, y, z, ...stacks) => {

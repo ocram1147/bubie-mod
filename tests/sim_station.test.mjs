@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buttonOf, K, ItemStack, assertClean, bubies, cfg, newBubie, newPlayer, sim } from "./helpers.mjs";
 
-const player = newPlayer("Senna", 98.5, 64, 98.5);
+const player = newPlayer("ocram1147", 98.5, 64, 98.5);
 const { stations, stationAt } = await import("../packs/Bubie_BP/scripts/station.js");
 const ui = await import("../packs/Bubie_BP/scripts/ui.js");
 const dim = sim.overworld();

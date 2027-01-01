@@ -13,7 +13,7 @@ const { isPlain, setPlain } = await import("../packs/Bubie_BP/scripts/plain.js")
 const cards = await import("../packs/Bubie_BP/scripts/cards.js");
 const { hits } = { hits: JSON.parse(readFileSync(new URL("../tools/screens.json", import.meta.url), "utf8")).screens };
 
-const player = newPlayer("Senna", 98.5, 64, 98.5);
+const player = newPlayer("ocram1147", 98.5, 64, 98.5);
 const screenOf = (form) => Object.keys(SCREENS).find((n) => String(form.titleText).startsWith(SCREENS[n].title));
 const names = Object.fromEntries(Object.entries(SCREENS).map(([n, s]) => [n, Object.keys(s.entries)]));
 

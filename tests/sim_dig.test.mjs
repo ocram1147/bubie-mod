@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { K, ItemStack, assertClean, giveTool, newBubie, newPlayer, sim } from "./helpers.mjs";
 
-const player = newPlayer("Senna", 0.5, 64, 0.5);
+const player = newPlayer("ocram1147", 0.5, 64, 0.5);
 
 async function work(b, done, max, what) {
     const seen = new Set();
