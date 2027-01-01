@@ -246,6 +246,234 @@ public class CourierGameTests {
         });
     }
 
+    // ------------------------------------------------------------------ the sawmill: a chest kept at 256 logs
+
+    private static final BlockPos STORE = new BlockPos(2, 1, 3), SHOP = new BlockPos(12, 1, 3);
+
+    private static ChestBlockEntity chest(GameTestHelper helper, BlockPos pos, int logs) {
+        helper.setBlock(pos, Blocks.CHEST);
+        ChestBlockEntity chest = helper.getBlockEntity(pos);
+        fill(chest, logs);
+        return chest;
+    }
+
+    /** The whole contents become this many oak logs. */
+    private static void fill(ChestBlockEntity chest, int logs) {
+        chest.clearContent();
+        for (int i = 0; logs > 0; i++, logs -= 64) chest.setItem(i, new ItemStack(Items.OAK_LOG, Math.min(64, logs)));
+    }
+
+    /** A Courier that keeps the destination at 256 oak logs; min is the restart threshold, 0 for none. */
+    private static BubieEntity stocker(GameTestHelper helper, BlockPos at, BlockPos dest, int min) {
+        BubieEntity bot = helper.spawn(Bubie.BUBIE_ENTITY.get(), at);
+        bot.setEnergy(40000);
+        bot.setJob(JobType.COURIER);
+        bot.setCourierMode(CourierMode.DELIVERY);
+        bot.setChest(helper.absolutePos(STORE));
+        var rule = new net.minecraft.nbt.CompoundTag();
+        rule.putLong("target", helper.absolutePos(dest).asLong());
+        rule.putString("dimension", bot.level().dimension().location().toString());
+        rule.putBoolean("active", true);
+        rule.putInt("kind", 2);
+        rule.putInt("amount", 256);
+        if (min > 0) rule.putInt("min", min);
+        rule.putInt("filter", 1);
+        rule.put("slot0", new ItemStack(Items.OAK_LOG).save(bot.registryAccess()));
+        setRule(bot, rule);
+        bot.setMode(Mode.WORK);
+        return bot;
+    }
+
+    /** Couriers sharing one chest that somebody keeps emptying. */
+    static java.util.List<BubieEntity> crowd(GameTestHelper helper, int count) {
+        chest(helper, STORE, 64 * 27);
+        ChestBlockEntity dst = chest(helper, SHOP, 200);
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 100 == 0) fill(dst, 200);
+        });
+        var bots = new java.util.ArrayList<BubieEntity>();
+        for (int i = 0; i < count; i++) bots.add(stocker(helper, new BlockPos(2 + i, 1, 6 + i % 3 * 2), SHOP, 0));
+        return bots;
+    }
+
+    private static void setRule(BubieEntity bot, net.minecraft.nbt.CompoundTag rule) {
+        var all = new net.minecraft.nbt.CompoundTag();
+        all.put("COURIER", rule);
+        bot.setOrderData(all);
+    }
+
+    private static void logs(GameTestHelper helper, net.minecraft.world.Container box, int expected, String what) {
+        int n = box.countItem(Items.OAK_LOG);
+        helper.assertTrue(n == expected, what + " should hold " + expected + " logs, it has " + n);
+    }
+
+    private static void carries(GameTestHelper helper, BubieEntity bot, int expected) {
+        int n = bot.count(Items.OAK_LOG);
+        helper.assertTrue(n == expected, "should carry " + expected + " logs, it has " + n + "; " + bot.getStatus());
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void stockRefillsWhatIsTaken(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 128), dst = chest(helper, SHOP, 200);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.startSequence().thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecute(() -> logs(helper, src, 72, "store"))
+                .thenExecute(() -> dst.removeItem(0, 32))
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecuteAfter(60, () -> {
+                    logs(helper, src, 40, "store");
+                    carries(helper, bot, 0);
+                    helper.assertTrue(bot.orders().data().getBoolean("active"), "The standing order ended");
+                }).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 400)
+    public static void stockAboveTargetIsLeftAlone(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 64), dst = chest(helper, SHOP, 300);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.runAfterDelay(120, () -> {
+            logs(helper, src, 64, "store");
+            logs(helper, dst, 300, "shop");
+            carries(helper, bot, 0);
+            helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.DONE, "Not waiting: " + bot.getStatus());
+            helper.succeed();
+        });
+    }
+
+    /** Each one points at a different half of the same double chest. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void twoCouriersShareOneDeficit(GameTestHelper helper) { shareDeficit(helper, false, true); }
+
+    /** Both set out from the store at the same time. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void twoCouriersFetchOneDeficit(GameTestHelper helper) { shareDeficit(helper, false, false); }
+
+    /** One asks for any log, the other for oak: an oak log on its way counts for both. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void overlappingFiltersShareOneDeficit(GameTestHelper helper) { shareDeficit(helper, true, true); }
+
+    private static void shareDeficit(GameTestHelper helper, boolean tag, boolean onItsWay) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 192);
+        BlockPos other = SHOP.east();
+        var half = Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.NORTH);
+        var type = net.minecraft.world.level.block.ChestBlock.TYPE;
+        helper.setBlock(SHOP, half.setValue(type, net.minecraft.world.level.block.state.properties.ChestType.LEFT));
+        helper.setBlock(other, half.setValue(type, net.minecraft.world.level.block.state.properties.ChestType.RIGHT));
+        ChestBlockEntity left = helper.getBlockEntity(SHOP), right = helper.getBlockEntity(other);
+        fill(left, 100);
+        fill(right, 100);
+        // one may be on its way with the whole deficit already, while the other stands right next to the store
+        BubieEntity a = stocker(helper, onItsWay ? new BlockPos(2, 1, 13) : new BlockPos(3, 1, 2), SHOP, 0);
+        BubieEntity b = stocker(helper, new BlockPos(3, 1, 4), other, 0);
+        if (onItsWay) a.storage().setItem(0, new ItemStack(Items.OAK_LOG, 56));
+        if (tag) {
+            var rule = a.orders().data().copy();
+            rule.putString("tag0", "minecraft:logs");
+            setRule(a, rule);
+        }
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+                        left.countItem(Items.OAK_LOG) + right.countItem(Items.OAK_LOG) == 256, "Not filled yet"))
+                .thenExecuteAfter(100, () -> {
+                    logs(helper, src, onItsWay ? 192 : 136, "store");
+                    carries(helper, a, 0);
+                    carries(helper, b, 0);
+                }).thenSucceed();
+    }
+
+    /** Cargo that is not coming any more does not keep the others waiting. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void strandedCargoReservesNothing(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 128), dst = chest(helper, SHOP, 200);
+        BubieEntity flat = stocker(helper, new BlockPos(4, 1, 7), SHOP, 0);
+        flat.storage().setItem(0, new ItemStack(Items.OAK_LOG, 56));
+        flat.setEnergy(0);
+        stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.succeedWhen(() -> {
+            logs(helper, dst, 256, "shop");
+            logs(helper, src, 72, "store");
+            carries(helper, flat, 56);
+        });
+    }
+
+    /** Walled in with the cargo: after a while the other one goes instead. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void walledInCargoStopsCounting(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 128), dst = chest(helper, SHOP, 200);
+        BlockPos cell = new BlockPos(7, 1, 11);
+        for (int y = 0; y < 3; y++) {
+            for (Direction side : Direction.Plane.HORIZONTAL) helper.setBlock(cell.above(y).relative(side), Blocks.STONE);
+        }
+        BubieEntity shut = stocker(helper, cell, SHOP, 0);
+        shut.storage().setItem(0, new ItemStack(Items.OAK_LOG, 56));
+        stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.startSequence().thenExecuteAfter(120, () -> logs(helper, src, 128, "store"))
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecute(() -> logs(helper, src, 72, "store"))
+                .thenExecute(() -> carries(helper, shut, 56)).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 800)
+    public static void stockAddedDuringTheTripIsCounted(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        chest(helper, STORE, 128);
+        ChestBlockEntity dst = chest(helper, SHOP, 200);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.startSequence().thenWaitUntil(() -> carries(helper, bot, 56))
+                .thenExecute(() -> fill(dst, 220))
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecuteAfter(40, () -> {
+                    logs(helper, dst, 256, "shop");
+                    carries(helper, bot, 20);
+                }).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 800)
+    public static void fullOrBrokenDestinationKeepsTheCargo(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        chest(helper, STORE, 128);
+        ChestBlockEntity dst = chest(helper, SHOP, 200);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.startSequence().thenWaitUntil(() -> carries(helper, bot, 56))
+                .thenExecute(() -> {
+                    for (int i = 0; i < dst.getContainerSize(); i++) dst.setItem(i, new ItemStack(Items.DIRT, 64));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.CHEST_FULL, "" + bot.getStatus()))
+                .thenExecute(() -> carries(helper, bot, 56))
+                .thenExecute(() -> {
+                    dst.clearContent();
+                    helper.setBlock(SHOP, Blocks.AIR);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.NO_CHEST, "" + bot.getStatus()))
+                .thenExecute(() -> carries(helper, bot, 56)).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 800)
+    public static void reloadedCargoArrivesOnce(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 128), dst = chest(helper, SHOP, 200);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        BubieEntity[] loaded = new BubieEntity[1];
+        helper.startSequence().thenWaitUntil(() -> carries(helper, bot, 56))
+                .thenExecute(() -> {
+                    var saved = new net.minecraft.nbt.CompoundTag();
+                    helper.assertTrue(bot.save(saved), "Not saved");
+                    bot.discard();
+                    loaded[0] = (BubieEntity) net.minecraft.world.entity.EntityType.create(saved, helper.getLevel()).orElseThrow();
+                })
+                .thenExecuteAfter(2, () -> helper.assertTrue(helper.getLevel().addFreshEntity(loaded[0]), "Not loaded"))
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecuteAfter(60, () -> {
+                    logs(helper, src, 72, "store");
+                    logs(helper, dst, 256, "shop");
+                    carries(helper, loaded[0], 0);
+                }).thenSucceed();
+    }
+
     /** A furnace never takes its output back, so only what fits may leave it. */
     @GameTest(template = BubieGameTests.FIELD)
     public static void nearlyFullCourierLosesNothing(GameTestHelper helper) {

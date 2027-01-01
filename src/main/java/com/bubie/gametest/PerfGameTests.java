@@ -58,4 +58,22 @@ public class PerfGameTests {
             helper.succeed();
         });
     }
+
+    /** Ten Couriers on the same chest, which keeps running low: each one looks at what the others carry. */
+    @GameTest(template = BubieGameTests.FIELD, batch = "courierPerf", timeoutTicks = MEASURE + WARMUP + 100)
+    public static void tenCouriersStayCheap(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        for (BubieEntity bubie : CourierGameTests.crowd(helper, 10)) bubie.profiled = true;
+        helper.runAfterDelay(WARMUP, () -> {
+            BubieEntity.profileNanos = 0;
+            BubieEntity.profileTicks = 0;
+        });
+        helper.runAfterDelay(WARMUP + MEASURE, () -> {
+            double micros = BubieEntity.profileNanos / 1000.0 / Math.max(1, BubieEntity.profileTicks);
+            String report = String.format("Courier perf: %d ticks, %.1f us each", BubieEntity.profileTicks, micros);
+            com.mojang.logging.LogUtils.getLogger().info(report);
+            helper.assertTrue(micros < 500, report);
+            helper.succeed();
+        });
+    }
 }

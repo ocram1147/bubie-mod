@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -25,10 +26,18 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Orders {
     public static final int SET_FILTER = -1, SAMPLE = 0, CLEAR = 1, FILTER = 2, TAG = 3, EXACT = 4,
             TARGET = 5, PLAYER = 6, AMOUNT = 7, KIND = 8, START = 9, SPLIT = 10, SLOT_AMOUNT = 11;
+    /** How far from the destination to look for other Couriers with cargo for it. */
+    private static final double ROUTE_RANGE = 128;
+    /** Cargo that has come no closer for this long is not counted on by the others. */
+    private static final int STALLED = 200;
     private final BubieEntity bot;
     private CompoundTag cached;
     private final ItemStack[] samples = new ItemStack[5];
     private long nextTick, nextToast;
+    /** Where it is walking, how close it has been and when it last got closer. */
+    private Vec3 goal;
+    private double closest;
+    private long closerAt;
     /** Why the delivery waits, already told to the owner in a toast (a ReturnPayload kind), or 0. */
     private int told;
 
@@ -138,6 +147,46 @@ public final class Orders {
             }
         }
         return left;
+    }
+
+    /**
+     * What other Couriers already carry to this chest, per line of this order, so nobody fetches it twice. It is read
+     * from the cargo itself: a Courier that is paused, stalled, out of energy or unloaded holds nothing back.
+     */
+    private int[] incoming(ServerLevel level, CompoundTag d, BlockPos dest, IItemHandler target) {
+        int[] coming = new int[6];
+        for (BubieEntity other : level.getEntitiesOfClass(BubieEntity.class, new AABB(dest).inflate(ROUTE_RANGE),
+                b -> b != bot && b.orders().bringingTo(level, dest))) {
+            Orders route = other.orders();
+            CompoundTag theirs = route.data();
+            int[] due = route.remaining(theirs, target);
+            for (int i = 0; i < other.getUnlockedSlots(); i++) {
+                ItemStack cargo = other.storage().getItem(i);
+                int line = route.bucket(theirs, cargo), mine = bucket(d, cargo);
+                if (line < 0 || mine < 0) continue;
+                int count = Math.min(due[line], cargo.getCount());
+                if (count <= 0) continue;
+                due[line] -= count;
+                coming[mine] += count;
+            }
+        }
+        return coming;
+    }
+
+    private boolean bringingTo(ServerLevel level, BlockPos dest) {
+        if (!bot.isAlive() || bot.getMode() != Mode.WORK || !delivery() || !bot.hasStoredItems() || !bot.hasEnergy()
+                || bot.jobLocked() || goal != null && level.getGameTime() - closerAt >= STALLED) return false;
+        Status status = bot.getStatus();
+        // one missed path, in the middle of a jump for instance, says STUCK too: only the lack of progress counts
+        if (status.problem && status != Status.STUCK) return false;
+        switch (status) {
+            case GOING_HOME, CHARGING, RESTING, FLEEING -> { return false; }
+            default -> { }
+        }
+        CompoundTag d = data();
+        return d.getBoolean("active") && d.contains("target")
+                && level.dimension().location().toString().equals(d.getString("dimension"))
+                && sameChest(level, dest, BlockPos.of(d.getLong("target")));
     }
 
     public boolean block(BlockState state) {
@@ -342,12 +391,20 @@ public final class Orders {
     private void waitFor(Status status) {
         bot.getNavigation().stop();
         bot.setStatus(status);
+        if (status != Status.STUCK) goal = null;
         nextTick = bot.level().getGameTime() + 40;
     }
 
     private boolean approach(Vec3 pos, Status status) {
         bot.setStatus(status);
-        if (bot.distanceToSqr(pos) <= 2.8 * 2.8) {
+        double distance = Math.sqrt(bot.distanceToSqr(pos));
+        if (!pos.equals(goal) || distance < closest - 1) {
+            goal = pos;
+            closest = distance;
+            closerAt = bot.level().getGameTime();
+        }
+        if (distance <= 2.8) {
+            goal = null;
             bot.getNavigation().stop();
             return true;
         }
@@ -448,6 +505,11 @@ public final class Orders {
             if (dest == null) waiting(level, d, Status.RECIPIENT_FULL, ReturnPayload.FULL);
             else waitFor(Status.CHEST_FULL);
             return;
+        }
+        if (dest != null && d.getInt("kind") == 2) {
+            int[] coming = incoming(level, d, dest, target);
+            for (int i = 0; i < left.length; i++) left[i] -= coming[i];
+            if (java.util.Arrays.stream(left).noneMatch(n -> n > 0)) { waitFor(Status.NOTHING_TO_DO); return; }
         }
         BlockPos src = bot.getChest();
         if (src == null || !level.isLoaded(src) || sameChest(level, src, dest)) { waitFor(Status.NO_CHEST); return; }
