@@ -5,6 +5,7 @@ import com.bubie.BubieClientConfig;
 import com.bubie.BubieConfig;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.CourierMode;
+import com.bubie.job.StopReason;
 import com.bubie.job.Orders;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -365,6 +366,23 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         return y;
     }
 
+    /** The same, but never below {@code bottom}: the last line that fits ends with "…" when there is more. */
+    private int paragraph(GuiGraphics g, Component text, int x, int y, int color, int bottom) {
+        int w = PANEL_W - 8, fits = Math.max(0, (bottom - y) / 10);
+        if (font.split(text, w).size() <= fits) return paragraph(g, text, x, y, color);
+        var lines = font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY);
+        for (int i = 0; i < fits; i++, y += 10) {
+            String line = lines.get(i).getString();
+            g.drawString(font, i < fits - 1 ? line : BubieUi.fit(font, line + " " + lines.get(i + 1).getString(), w), x, y, color, false);
+        }
+        return y;
+    }
+
+    /** What this Bubie carries, from the menu's own slots. */
+    private Component cargo() {
+        return StopReason.cargo(menu.slots.subList(0, BubieEntity.STORAGE_SLOTS).stream().map(net.minecraft.world.inventory.Slot::getItem).toList());
+    }
+
     /** A how-to at the bottom of a tab, left out when it would run past the panel. */
     private void helpIfFits(GuiGraphics g, Component help, int x, int y) {
         if (y + font.split(help, PANEL_W - 8).size() * 10 <= PANEL_Y + PANEL_H - 2) paragraph(g, help, x, y, theme().dim());
@@ -614,11 +632,12 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
                 !active, () -> order(Orders.START, 0), orderLabel("routeHelp"));
         y += stock && !split ? 17 : 19;
         boolean error = active && bot.getStatus().problem;
-        var status = error ? orderLabel("blocked") : orderLabel(done ? "complete" : active ? "running" : sent > 0 ? "paused" : "ready");
+        // stopped: the reason takes the counter's room, and the bar still shows how far it got
+        var status = error ? bot.statusText() : orderLabel(done ? "complete" : active ? "running" : sent > 0 ? "paused" : "ready");
         int color = error ? BubieUi.WARNING : done ? BubieUi.GREEN : theme().accentLight();
-        BubieUi.indicator(g, theme(), font, x, y, w, status, stock ? "" : sent + "/" + qty, color);
+        BubieUi.indicator(g, theme(), font, x, y, w, status, stock || error ? "" : sent + "/" + qty, color);
         if (!stock) BubieUi.bar(g, theme(), x + 1, y + 11, w - 2, 3, (float) sent / qty, color);
-        tipArea(x, y, w, 16, active ? Component.translatable(bot.getStatus().key()) : status);
+        tipArea(x, y, w, 16, active ? StopReason.full(bot.getStatus(), bot.statusText(), cargo()) : status);
     }
 
     /** Bring Me: what, how many, one button, and how it is going. */
@@ -651,7 +670,9 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
                 bring.delivered() + "/" + bring.amount(), color);
         BubieUi.bar(g, theme(), x + 1, y + 11, w - 2, 3, bring.delivered() / (float) amount, color);
         y += 18;
-        y = paragraph(g, Component.translatable(bot.getStatus().key()), x, y, theme().dim()) + 3;
+        int top = y;
+        y = paragraph(g, bot.statusText(), x, y, theme().dim()) + 3;
+        tipArea(x, top, w, y - top, StopReason.full(bot.getStatus(), bot.statusText(), cargo()));
         if (!bring.returning()) {
             fittedButton(g, x, y, w, 13, orderLabel("recall"), false, () -> order(BringOrder.RETURN, 0), help);
             y += 15;
@@ -918,9 +939,21 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         Status status = bubie.getStatus();
         // with nothing to do, say what its job is looking for and where, instead of the plain "nothing to do"
         Component text = status == Status.NOTHING_TO_DO ? idleReason(bubie) : bubie.statusText();
-        y = paragraph(g, text, x, y, status.problem ? BubieUi.RED : theme().accentLight());
-        if (status.problem) y = paragraph(g, Component.translatable(status.key() + ".help"), x, y, theme().dim());
-        if (bubie.getJob() == JobType.BUILDER && bubie.getBuildTotal() > 0) {
+        int top = y;
+        boolean building = bubie.getJob() == JobType.BUILDER && bubie.getBuildTotal() > 0;
+        // the vitals under it always stay on the panel: a long text gives way, and is whole in the tooltip
+        int bottom = PANEL_Y + PANEL_H - 34 - (building ? 23 : 0);
+        y = paragraph(g, text, x, y, status.problem ? BubieUi.RED : theme().accentLight(), bottom);
+        if (status.problem) {
+            Component cargo = cargo();
+            if (cargo != null && y + 10 <= bottom) {
+                g.drawString(font, BubieUi.fit(font, cargo.getString(), w), x, y, theme().accent(), false);
+                y += 10;
+            }
+            y = paragraph(g, Component.translatable(status.helpKey()), x, y, theme().dim(), bottom);
+            tipArea(x, top, w, y - top, StopReason.full(status, text, cargo));
+        }
+        if (building) {
             int total = bubie.getBuildTotal(), placed = total - bubie.getBuildLeft();
             y += 6;
             label(g, Component.translatable("bubie.ui.build", placed, total), x, y);

@@ -492,7 +492,7 @@ public final class Orders {
         IItemHandler target = null;
         if (dest != null) {
             if (!level.dimension().location().toString().equals(d.getString("dimension")) || !level.isLoaded(dest)
-                    || (target = CourierJob.destinationHandler(level, dest)) == null) { waitFor(Status.NO_CHEST); return; }
+                    || (target = CourierJob.destinationHandler(level, dest)) == null) { waitFor(Status.NO_TARGET); return; }
         } else if (player == null || player.level() != level || !player.isAlive() || player.isSpectator()
                 || bot.distanceToSqr(player) > 128 * 128) {
             waiting(level, d, Status.NO_RECIPIENT, ReturnPayload.AWAY);
@@ -570,7 +570,7 @@ public final class Orders {
         }
         if (blocked) {
             if (dest == null) waiting(level, d, Status.RECIPIENT_FULL, ReturnPayload.FULL);
-            else waitFor(Status.CHEST_FULL);
+            else waitFor(Status.TARGET_FULL);
             return;
         }
         if (dest != null && d.getInt("kind") == 2) {
@@ -579,10 +579,10 @@ public final class Orders {
             if (java.util.Arrays.stream(left).noneMatch(n -> n > 0)) { waitFor(Status.NOTHING_TO_DO); return; }
         }
         BlockPos src = bot.getChest();
-        if (src == null || !level.isLoaded(src) || sameChest(level, src, dest)) { waitFor(Status.NO_CHEST); return; }
+        if (src == null || !level.isLoaded(src) || sameChest(level, src, dest)) { waitFor(Status.NO_SOURCE); return; }
         if (!approach(Vec3.atCenterOf(src), Status.FETCHING)) return;
         IItemHandler source = CourierJob.source(level, src);
-        if (source == null) { waitFor(Status.NO_CHEST); return; }
+        if (source == null) { waitFor(Status.NO_SOURCE); return; }
         int free = 0;
         while (free < bot.getUnlockedSlots() && !bot.storage().getItem(free).isEmpty()) free++;
         if (free == bot.getUnlockedSlots()) { waitFor(Status.INVENTORY_FULL); return; }
@@ -620,6 +620,6 @@ public final class Orders {
         }
         if (loaded) return;
         if (full && dest == null) waiting(level, d, Status.RECIPIENT_FULL, ReturnPayload.FULL);
-        else waitFor(full ? Status.CHEST_FULL : Status.NOTHING_TO_DO);
+        else waitFor(full ? Status.TARGET_FULL : Status.NOTHING_TO_DO);
     }
 }

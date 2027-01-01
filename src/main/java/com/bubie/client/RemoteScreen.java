@@ -3,6 +3,7 @@ package com.bubie.client;
 import com.bubie.entity.JobType;
 import com.bubie.entity.Status;
 import com.bubie.item.WirelessStationItem;
+import com.bubie.job.StopReason;
 import com.bubie.job.BringOrder;
 import com.bubie.network.RemoteRequest;
 import com.bubie.network.RemoteState;
@@ -163,6 +164,8 @@ public final class RemoteScreen extends Screen {
         } else button(g, x, y + 116, 192, Component.translatable("bubie.order.start"), false,
                 () -> send(RemoteRequest.START, job.ordinal()));
         line(g, label("hint"), x, y + 139, 192, theme.dim());
+        if (status.problem && mx >= x && mx < x + 192 && my >= y && my < y + 12)
+            g.renderTooltip(font, font.split(StopReason.full(status, Component.translatable(status.key()), null), 180), mx, my);
     }
 
     private void drawHistory(GuiGraphics g, int x, int y) {
@@ -174,12 +177,13 @@ public final class RemoteScreen extends Screen {
             var row = rows.getCompound(i + scroll);
             String event = row.getString("event");
             boolean problem = event.startsWith("status.");
-            Component text;
+            Component text, help = null;
             if (problem) {
                 int status;
                 try { status = Integer.parseInt(event.substring(7)); }
                 catch (NumberFormatException ignored) { continue; }
                 text = Component.translatable(Status.byId(status).key());
+                help = Component.translatable(Status.byId(status).helpKey());
             } else text = label(event.equals("recall") ? "recalled" : event);
             var stack = item(row);
             if (!stack.isEmpty()) g.renderItem(stack, x, y);
@@ -192,7 +196,7 @@ public final class RemoteScreen extends Screen {
             int right = x + 192 - font.width(stamp);
             g.drawString(font, stamp, right, y + 4, theme.dim(), false);
             line(g, text, x + 19, y + 4, right - x - 22, problem ? BubieUi.RED : theme.accentLight());
-            if (mx >= x && mx < x + 192 && my >= y && my < y + 20) tip = text;
+            if (mx >= x && mx < x + 192 && my >= y && my < y + 20) tip = help == null ? text : text.copy().append("\n").append(help);
             y += 20;
         }
         if (rows.size() > 7) line(g, Component.literal("↕ " + (scroll + 1) + "–" + (scroll + 7) + " / " + rows.size()), x, y, 192, theme.dim());

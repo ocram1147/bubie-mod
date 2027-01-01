@@ -5,6 +5,8 @@ import com.bubie.entity.BubieEntity;
 import com.bubie.entity.CourierMode;
 import com.bubie.entity.JobType;
 import com.bubie.entity.Look;
+import com.bubie.entity.Mode;
+import com.bubie.entity.Status;
 import com.bubie.menu.BubieMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -40,6 +42,11 @@ public final class UiShots {
             new Shot("delivery_stock_minimum_ivory", 0, 2, 1, JobType.COURIER, "stock_min"),
             new Shot("delivery_stock_minimum_pink_x3", 1, 3, 1, JobType.COURIER, "stock_min"),
             new Shot("delivery_stock_blue", 3, 2, 1, JobType.COURIER, "stock"),
+            new Shot("delivery_full_ivory", 0, 2, 1, JobType.COURIER, "target_full"),
+            new Shot("delivery_full_minimum_pink_x3", 1, 3, 1, JobType.COURIER, "stock_target_full"),
+            new Shot("delivery_no_source_blue_x3", 3, 3, 1, JobType.COURIER, "no_source"),
+            new Shot("status_full_ivory_x3", 0, 3, 0, JobType.COURIER, "target_full"),
+            new Shot("status_no_source_lemon", 6, 2, 0, JobType.COURIER, "no_source"),
             new Shot("bring_idle_ivory", 0, 2, 1, JobType.MINER, "idle"),
             new Shot("bring_active_blue", 3, 2, 1, JobType.MINER, "active"),
             new Shot("filters_farmer_peach", 5, 2, 1, JobType.FARMER, "filters"),
@@ -141,7 +148,13 @@ public final class UiShots {
         bot.setCourierMode(CourierMode.DELIVERY);
         bot.setEnergy(40000);
         bot.setOrderData(orders(mc, bot, shot));
+        for (Status stop : Status.values()) {
+            if (!stop.problem || !shot.state().endsWith(stop.name().toLowerCase())) continue;
+            bot.setMode(Mode.WORK);
+            bot.setStatus(stop);
+        }
         var menu = new BubieMenu(0, mc.player.getInventory(), bot);
+        if (bot.getStatus().problem) menu.getSlot(0).set(new ItemStack(Items.OAK_LOG, 24));
         var screen = new BubieScreen(menu, mc.player.getInventory(), bot.getDisplayName());
         BubieScreen.selectTab(shot.tab());
         if (shot.tab() == 1 && !shot.state().equals("grid")) {
@@ -170,11 +183,12 @@ public final class UiShots {
                 d.putBoolean("active", true);
                 d.putInt("kind", 2);
             }
+            if (state.endsWith("full") || state.endsWith("source")) d.putBoolean("active", true);
             if (state.startsWith("stock")) {
                 d.putBoolean("active", true);
                 d.putInt("kind", 2);
                 d.putInt("amount", 256);
-                if (state.equals("stock_min")) d.putInt("min", 224);
+                if (!state.equals("stock")) d.putInt("min", 224);
             }
             all.put("COURIER", d);
         } else if (state.equals("active")) {

@@ -104,7 +104,7 @@ public class CourierGameTests {
                 return;
             }
             if (scenario == 2) {
-                helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.CHEST_FULL
+                helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.TARGET_FULL
                         && src.countItem(Items.COAL) == 32 && !bot.hasStoredItems(), "Pulled into full route");
                 return;
             }
@@ -449,14 +449,74 @@ public class CourierGameTests {
                 .thenExecute(() -> {
                     for (int i = 0; i < dst.getContainerSize(); i++) dst.setItem(i, new ItemStack(Items.DIRT, 64));
                 })
-                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.CHEST_FULL, "" + bot.getStatus()))
+                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.TARGET_FULL, "" + bot.getStatus()))
                 .thenExecute(() -> carries(helper, bot, 56))
                 .thenExecute(() -> {
                     dst.clearContent();
                     helper.setBlock(SHOP, Blocks.AIR);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.NO_CHEST, "" + bot.getStatus()))
+                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.NO_TARGET, "" + bot.getStatus()))
                 .thenExecute(() -> carries(helper, bot, 56)).thenSucceed();
+    }
+
+    /** Blocked for twenty seconds, trying every two: one line in the history, and it carries on once there is room. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void oneStopIsToldOnce(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        chest(helper, STORE, 128);
+        ChestBlockEntity dst = chest(helper, SHOP, 200);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        bot.setOwnerUUID(java.util.UUID.randomUUID());
+        helper.startSequence().thenWaitUntil(() -> carries(helper, bot, 56))
+                .thenExecute(() -> {
+                    for (int i = 0; i < dst.getContainerSize(); i++) dst.setItem(i, new ItemStack(Items.DIRT, 64));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.TARGET_FULL, "" + bot.getStatus()))
+                .thenExecuteAfter(400, () -> {
+                    var saved = new net.minecraft.nbt.CompoundTag();
+                    bot.activity.save(saved);
+                    String event = "status." + com.bubie.entity.Status.TARGET_FULL.ordinal();
+                    long told = saved.getList("Activity", 10).stream()
+                            .filter(t -> ((net.minecraft.nbt.CompoundTag) t).getString("event").equals(event)).count();
+                    helper.assertTrue(told == 1, "Told " + told + " times");
+                    carries(helper, bot, 56);
+                    fill(dst, 200);
+                })
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop")).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 200)
+    public static void missingSourceIsNamed(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        chest(helper, SHOP, 0);
+        BubieEntity bot = stocker(helper, new BlockPos(4, 1, 3), SHOP, 0);
+        helper.succeedWhen(() -> helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.NO_SOURCE, "" + bot.getStatus()));
+    }
+
+    /** Every problem has its words and its way out, in every language. */
+    @GameTest(template = BubieGameTests.FIELD)
+    public static void everyProblemSaysWhatToDo(GameTestHelper helper) {
+        for (String lang : new String[]{"en_us", "pt_br", "es_es", "es_mx", "es_ar", "es_cl", "es_uy", "es_ve"}) {
+            try (var in = Bubie.class.getResourceAsStream("/assets/bubie/lang/" + lang + ".json")) {
+                var words = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+                for (var status : com.bubie.entity.Status.values()) {
+                    helper.assertTrue(words.has(status.key()), lang + " lacks " + status.key());
+                    helper.assertTrue(!status.problem || words.has(status.helpKey()), lang + " lacks " + status.helpKey());
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        var logs = new ItemStack(Items.OAK_LOG, 12);
+        var cargo = com.bubie.job.StopReason.cargo(java.util.List.of(ItemStack.EMPTY, logs, logs.copy()));
+        helper.assertTrue(cargo != null && cargo.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents c
+                && c.getKey().equals("bubie.stop.cargo") && c.getArgs()[0].equals(24), "Wrong cargo: " + cargo);
+        cargo = com.bubie.job.StopReason.cargo(java.util.List.of(logs, new ItemStack(Items.COAL, 3)));
+        helper.assertTrue(cargo != null && cargo.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents m
+                && m.getKey().equals("bubie.stop.cargo.mixed") && m.getArgs()[0].equals(15), "Wrong mixed cargo: " + cargo);
+        helper.assertTrue(com.bubie.job.StopReason.cargo(java.util.List.of(ItemStack.EMPTY)) == null, "Cargo out of nothing");
+        helper.succeed();
     }
 
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 800)

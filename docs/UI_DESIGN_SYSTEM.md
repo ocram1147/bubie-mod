@@ -45,6 +45,8 @@ Rules that follow:
 - Where a cut cannot be avoided (a player's name, coordinates), the control's tooltip starts with the whole text.
   `fittedButton`, `field` and `check` in `BubieScreen` do this by themselves.
 - No scaled-down fonts.
+- A stop is told in three parts (`StopReason`): the reason, what the Bubie carries, what to do. Delivery & filters shows the
+  reason in place of the counter, Status shows all three, and the tooltip always has the whole text.
 - Long explanations live in tooltips. A paragraph on the screen is only for an empty state.
 
 ## Layout

@@ -13,7 +13,9 @@ public enum Status {
     /** Working as a Dummy: standing still, waiting to be hit. */
     TRAINING(false),
     /** A delivery to a player: they are away, their inventory is full, or they have not accepted deliveries yet. */
-    NO_RECIPIENT(true), RECIPIENT_FULL(true), NEEDS_CONSENT(true);
+    NO_RECIPIENT(true), RECIPIENT_FULL(true), NEEDS_CONSENT(true),
+    /** A delivery to a chest: which end of the route needs the player. The Clipboard only sets the source. */
+    NO_SOURCE(true), NO_TARGET(true), TARGET_FULL(true);
 
     /** Problems the player must fix: the Bubie shows a 404 face and a balloon. */
     public final boolean problem;
@@ -36,5 +38,10 @@ public enum Status {
 
     public String key() {
         return "bubie.status." + name().toLowerCase();
+    }
+
+    /** For problems: what the player can do about it. */
+    public String helpKey() {
+        return key() + ".help";
     }
 }

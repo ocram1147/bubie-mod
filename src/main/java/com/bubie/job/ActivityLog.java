@@ -8,6 +8,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.Item;
 
 public final class ActivityLog {
+    /** A blocked Bubie tries again every few seconds: within this many ticks it is still the same stop, told once. */
+    private static final int SAME_STOP = 600;
     private final BubieEntity bot;
     private ListTag entries = new ListTag();
     public ActivityLog(BubieEntity bot) { this.bot = bot; }
@@ -20,13 +22,17 @@ public final class ActivityLog {
         String id = item == null ? "" : BuiltInRegistries.ITEM.getKey(item).toString();
         if (!entries.isEmpty()) {
             var last = entries.getCompound(0);
+            if (event.startsWith("status.") && event.equals(last.getString("event"))
+                    && now - Math.max(last.getLong("time"), last.getLong("seen")) < SAME_STOP) {
+                last.putLong("seen", now);
+                return;
+            }
             if (event.equals(last.getString("event")) && id.equals(last.getString("item")) && now - last.getLong("time") < 100) {
                 if (event.equals("delivered")) {
                     last.putInt("count", last.getInt("count") + count);
                     last.putLong("time", now);
                     return;
                 }
-                if (event.startsWith("status.")) return;
             }
         }
         CompoundTag row = new CompoundTag();

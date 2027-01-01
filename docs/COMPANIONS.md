@@ -23,6 +23,7 @@ Use matching builds on the client and server (network protocol 6). Saved orders 
 - **Minimum.** With Keep in stock and one total, set a minimum below the target to refill in batches. With 224 and 256 it waits at 225, and from 224 it fills up to 256.
 - **Clearer toasts.** A delivery to another player tells the owner what was delivered and to whom, and tells that player who sent it.
 - **On its way.** The player waiting for a delivery sees what is coming and about when it arrives.
+- **Clear stops.** A delivery that stops names the end of the route that needs you, what the Bubie still carries and what to do. The history tells each stop once.
 - **Work before chat.** Bubies only chat after five seconds with nothing to do. A job ends the chat at once, and in a group one pair talks at a time.
 - **No lost cargo.** A Courier takes only what fits in its storage. Before, what a furnace would not take back was lost when its storage was nearly full.
 
