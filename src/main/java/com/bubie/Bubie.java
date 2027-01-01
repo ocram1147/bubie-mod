@@ -154,7 +154,7 @@ public class Bubie {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, STATION_BE.get(), (be, side) -> be.storageHandler());
             event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, STATION_BE.get(), (be, side) -> be.energy());
         });
-        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("5")
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("6")
                 .playToServer(com.bubie.network.FilterDrop.TYPE, com.bubie.network.FilterDrop.CODEC, com.bubie.network.FilterDrop::handle)
                 .playToServer(RemoteRequest.TYPE, RemoteRequest.CODEC, RemoteRequest::handle)
                 .playToClient(RemoteState.TYPE, RemoteState.CODEC, RemoteState::handle)

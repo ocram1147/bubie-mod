@@ -25,7 +25,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Each job has its own rule set. Only the Courier owns a route. */
 public final class Orders {
     public static final int SET_FILTER = -1, SAMPLE = 0, CLEAR = 1, FILTER = 2, TAG = 3, EXACT = 4,
-            TARGET = 5, PLAYER = 6, AMOUNT = 7, KIND = 8, START = 9, SPLIT = 10, SLOT_AMOUNT = 11;
+            TARGET = 5, PLAYER = 6, AMOUNT = 7, KIND = 8, START = 9, SPLIT = 10, SLOT_AMOUNT = 11,
+            MIN = 16;
     /** How far from the destination to look for other Couriers with cargo for it. */
     private static final double ROUTE_RANGE = 128;
     /** Cargo that has come no closer for this long is not counted on by the others. */
@@ -111,6 +112,7 @@ public final class Orders {
 
     private static void resetProgress(CompoundTag d) {
         for (int i = -1; i < 5; i++) d.remove(counter(i));
+        d.remove("filling");
     }
 
     private static boolean complete(CompoundTag d) {
@@ -204,6 +206,25 @@ public final class Orders {
     }
 
     public static int amount(CompoundTag d) { return d.contains("amount") ? d.getInt("amount") : 64; }
+
+    /** Keep in stock with one total: refill only once the stock is down to this many. 0 refills right away. */
+    public static int minimum(CompoundTag d) {
+        return d.getInt("kind") != 2 || split(d) ? 0 : Math.clamp(d.getInt("min"), 0, amount(d) - 1);
+    }
+
+    /** Whether stock that is short by this much is being refilled; remembers it until the target is reached. */
+    private boolean filling(CompoundTag d, int missing) {
+        int min = minimum(d);
+        if (min == 0) return true;
+        boolean was = d.getBoolean("filling");
+        boolean now = missing > 0 && (was || amount(d) - missing <= min);
+        if (now != was) {
+            CompoundTag changed = d.copy();
+            changed.putBoolean("filling", now);
+            save(changed);
+        }
+        return now;
+    }
 
     public boolean duplicateQuota() {
         CompoundTag d = data();
@@ -323,7 +344,14 @@ public final class Orders {
                 if (!split(d) || !d.contains("slot" + slot)) return;
                 d.putInt("amount" + slot, Math.clamp(quota(d, slot) + Math.clamp(value, -64, 64), 1, 4096));
             }
-            case AMOUNT -> d.putInt("amount", Math.clamp(amount(d) + Math.clamp(value, -64, 64), 1, 4096));
+            case AMOUNT -> {
+                d.putInt("amount", Math.clamp(amount(d) + Math.clamp(value, -64, 64), 1, 4096));
+                if (d.contains("min")) d.putInt("min", Math.min(d.getInt("min"), amount(d) - 1));
+            }
+            case MIN -> {
+                if (d.getInt("kind") != 2 || split(d)) return;
+                d.putInt("min", Math.clamp(minimum(d) + Math.clamp(value, -64, 64), 0, amount(d) - 1));
+            }
             case KIND -> d.putInt("kind", (d.getInt("kind") + 1) % (d.hasUUID("recipient") ? 2 : 3));
             case START -> {
                 if (!d.hasUUID("recipient") && !d.contains("target")) return;
@@ -454,7 +482,9 @@ public final class Orders {
 
         if (target == null) target = new PlayerMainInvWrapper(player.getInventory());
         int[] left = remaining(d, target);
-        if (java.util.Arrays.stream(left).noneMatch(n -> n > 0)) { waitFor(Status.DONE); return; }
+        boolean refill = filling(d, left[0]);
+        d = data();
+        if (!refill || java.util.Arrays.stream(left).noneMatch(n -> n > 0)) { waitFor(Status.DONE); return; }
         boolean blocked = false;
         for (int i = 0; i < bot.getUnlockedSlots(); i++) {
             ItemStack cargo = bot.storage().getItem(i);

@@ -485,6 +485,22 @@ public class CourierGameTests {
                 .thenExecute(() -> logs(helper, src, 64, "store")).thenSucceed();
     }
 
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 800)
+    public static void minimumWaitsThenFillsUp(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        ChestBlockEntity src = chest(helper, STORE, 128), dst = chest(helper, SHOP, 225);
+        stocker(helper, new BlockPos(4, 1, 3), SHOP, 224);
+        helper.startSequence().thenExecuteAfter(160, () -> {
+                    logs(helper, dst, 225, "shop");
+                    logs(helper, src, 128, "store");
+                    dst.removeItem(0, 1);
+                })
+                .thenWaitUntil(() -> logs(helper, dst, 256, "shop"))
+                .thenExecute(() -> logs(helper, src, 96, "store"))
+                .thenExecuteAfter(60, () -> dst.removeItem(0, 31))
+                .thenExecuteAfter(160, () -> logs(helper, dst, 225, "shop")).thenSucceed();
+    }
+
     /** A furnace never takes its output back, so only what fits may leave it. */
     @GameTest(template = BubieGameTests.FIELD)
     public static void nearlyFullCourierLosesNothing(GameTestHelper helper) {

@@ -245,7 +245,7 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
             g.drawString(font, pct, BubieMenu.GRID_X + 162 - font.width(pct), 124, theme().inkSoft(), false);
         }
         hits.clear();
-        stepAction = -1;
+        steps.clear();
         if (bubie == null) return;
         drawLocked(g, bubie);
         if (!renaming()) {
@@ -441,7 +441,10 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
      * tooltip says what it does), then the options that belong to the picked job.
      */
     private JobType editing;
-    private int stepAction = -1, stepY;
+    /** The steppers drawn this frame, so the wheel works over each of them. */
+    private record Step(int y, int height, int action) {
+    }
+    private final List<Step> steps = new ArrayList<>();
     private boolean choosing;
     private static final int SAMPLE_Y = PANEL_Y + 38;
 
@@ -467,25 +470,29 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
     private int increment() { return hasShiftDown() ? 64 : hasControlDown() ? 8 : 1; }
 
     private void stepper(GuiGraphics g, int x, int y, int qty, int action) {
-        stepY = y;
-        stepAction = action;
-        var tip = orderLabel("step");
+        stepper(g, x, y, 15, Component.literal(String.valueOf(qty)), action, orderLabel("step"));
+    }
+
+    private void stepper(GuiGraphics g, int x, int y, int h, Component value, int action, Component tip) {
+        steps.add(new Step(y, h, action));
         for (int direction = -1; direction <= 1; direction += 2) {
             int sign = direction;
             int bx = direction < 0 ? x : x + 77;
-            button(g, bx, y, 23, 15, Component.literal(direction < 0 ? "−" : "+"), false,
+            button(g, bx, y, 23, h, Component.literal(direction < 0 ? "−" : "+"), false,
                     () -> order(action, sign * increment()), tip);
         }
-        g.fill(x + 25, y, x + 75, y + 15, theme().screenDeep());
-        BubieUi.centered(g, font, Component.literal(String.valueOf(qty)), x + 25, y, 50, 15, theme().accentLight());
-        tipArea(x + 25, y, 50, 15, tip);
+        g.fill(x + 25, y, x + 75, y + h, theme().screenDeep());
+        BubieUi.centered(g, font, value, x + 25, y, 50, h, theme().accentLight());
+        tipArea(x + 25, y, 50, h, tip);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (stepAction >= 0 && dy != 0 && x >= leftPos + PANEL_X + 4 && x < leftPos + PANEL_X + 104
-                && y >= topPos + stepY && y < topPos + stepY + 15) {
-            order(stepAction, (int) Math.signum(dy) * increment());
-            return true;
+        if (dy != 0 && x >= leftPos + PANEL_X + 4 && x < leftPos + PANEL_X + 104) {
+            for (Step step : steps) {
+                if (y < topPos + step.y() || y >= topPos + step.y() + step.height()) continue;
+                order(step.action(), (int) Math.signum(dy) * increment());
+                return true;
+            }
         }
         return super.mouseScrolled(x, y, dx, dy);
     }
@@ -583,10 +590,16 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         }
         int qty = Orders.quota(d, selected);
         stepper(g, x, y, qty, split ? Orders.SLOT_AMOUNT + selected : Orders.AMOUNT);
-        y += 18;
+        boolean stock = d.getInt("kind") == 2;
+        if (stock && !split) {
+            // one more row than the other kinds, so the rows sit closer together
+            int min = Orders.minimum(d);
+            stepper(g, x, y + 16, 13, min == 0 ? orderLabel("minOff") : orderLabel("min", min), Orders.MIN,
+                    orderLabel("minHelp").copy().append("\n").append(orderLabel("step")));
+            y += 31;
+        } else y += 18;
         boolean active = d.getBoolean("active");
         int sent = Orders.delivered(d, selected);
-        boolean stock = d.getInt("kind") == 2;
         boolean done = !active && !stock && sent >= qty;
         boolean empty = allow;
         for (int i = 0; i < 5 && empty; i++) empty = orders.sample(i).isEmpty();
@@ -599,7 +612,7 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         }
         fittedButton(g, x, y, w, 15, orderLabel(active ? "pause" : done ? "again" : sent > 0 ? "resume" : "start"),
                 !active, () -> order(Orders.START, 0), orderLabel("routeHelp"));
-        y += 19;
+        y += stock && !split ? 17 : 19;
         boolean error = active && bot.getStatus().problem;
         var status = error ? orderLabel("blocked") : orderLabel(done ? "complete" : active ? "running" : sent > 0 ? "paused" : "ready");
         int color = error ? BubieUi.WARNING : done ? BubieUi.GREEN : theme().accentLight();
