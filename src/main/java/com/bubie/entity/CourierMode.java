@@ -9,7 +9,7 @@ public enum CourierMode {
     /** Collects from the containers of the area into its chest (a Builder's shopping list still rules). */
     GATHER,
     /** Takes from its chest and files each item into the container that matches it. */
-    SORT;
+    SORT, DELIVERY;
 
     public static CourierMode byId(int id) {
         CourierMode[] values = values();

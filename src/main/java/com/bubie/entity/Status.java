@@ -11,7 +11,9 @@ public enum Status {
     NEEDS_PROGRAM(true), GUARDING(false), ON_GUARD(false),
     TOOL_NO_ENERGY(true),
     /** Working as a Dummy: standing still, waiting to be hit. */
-    TRAINING(false);
+    TRAINING(false),
+    /** A delivery to a player: they are away, their inventory is full, or they have not accepted deliveries yet. */
+    NO_RECIPIENT(true), RECIPIENT_FULL(true), NEEDS_CONSENT(true);
 
     /** Problems the player must fix: the Bubie shows a 404 face and a balloon. */
     public final boolean problem;

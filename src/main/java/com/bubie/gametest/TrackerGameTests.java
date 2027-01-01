@@ -6,6 +6,7 @@ import com.bubie.entity.BubieEntity;
 import com.bubie.entity.Mode;
 import com.bubie.item.WirelessStationItem;
 import com.bubie.network.StationBubiesPayload;
+import com.bubie.network.RemoteRequest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -28,6 +29,65 @@ import java.util.List;
 @GameTestHolder(Bubie.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class TrackerGameTests {
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 100)
+    public static void remoteOrdersRequireOwnerAndLinkedStation(GameTestHelper h) {
+        BubieGameTests.floor(h, Blocks.STONE);
+        h.setBlock(STATION, Bubie.STATION.get());
+        BlockPos pos = h.absolutePos(STATION);
+        var player = FakePlayerFactory.get(h.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "RemoteTester"));
+        player.moveTo(pos.getX(), pos.getY(), pos.getZ());
+        var device = new ItemStack(Bubie.WIRELESS_STATION.get());
+        var hand = InteractionHand.OFF_HAND;
+        player.setItemInHand(hand, device);
+        player.setShiftKeyDown(true);
+        device.useOn(new UseOnContext(player, hand, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
+        player.setShiftKeyDown(false);
+        var bot = h.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(3, 1, 3));
+        bot.setEnergy(40000);
+        bot.setJob(com.bubie.entity.JobType.MINER);
+        bot.setHome(pos);
+        var start = new RemoteRequest(bot.getUUID(), hand, RemoteRequest.START, bot.getJob().ordinal());
+        var recall = new RemoteRequest(bot.getUUID(), hand, RemoteRequest.RECALL, 0);
+        h.assertTrue(!start.apply(player).getBoolean("ok"), "Non-owner got access");
+        bot.setOwnerUUID(player.getUUID());
+        bot.setHome(pos.east());
+        h.assertTrue(!start.apply(player).getBoolean("ok"), "Wrong Station got access");
+        bot.setHome(pos);
+        new RemoteRequest(bot.getUUID(), hand, com.bubie.job.BringOrder.QUANTITY, -32).apply(player);
+        h.assertTrue(start.apply(player).getBoolean("active") && bot.orders().bring.amount() == 32, "Remote start failed");
+        h.assertTrue(start.apply(player).getBoolean("active"), "Duplicate start canceled order");
+        h.assertTrue(recall.apply(player).getBoolean("returning"), "Recall dropped the request");
+        var cancel = new RemoteRequest(bot.getUUID(), hand, RemoteRequest.CANCEL, 0);
+        var data = cancel.apply(player);
+        h.assertTrue(!data.getBoolean("active") && data.getList("Activity", 10).size() >= 3, "Activity missing");
+        bot.setMode(Mode.STAY);
+        recall.apply(player);
+        h.assertTrue(bot.getMode() == Mode.FOLLOW, "Recall did not switch to Follow");
+        player.setItemInHand(hand, ItemStack.EMPTY);
+        h.assertTrue(!start.apply(player).getBoolean("ok"), "Empty hand got access");
+        h.succeed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD)
+    public static void activityBoundedAndSaved(GameTestHelper h) {
+        var bot = h.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(3, 1, 3));
+        bot.setOwnerUUID(java.util.UUID.randomUUID());
+        for (int i = 0; i < 28; i++) bot.activity.add("request", net.minecraft.world.item.Items.COAL, i);
+        var saved = new net.minecraft.nbt.CompoundTag();
+        bot.writeBubieData(saved);
+        bot.activity.clear();
+        bot.readBubieData(saved);
+        var check = new net.minecraft.nbt.CompoundTag();
+        bot.activity.save(check);
+        var rows = check.getList("Activity", 10);
+        h.assertTrue(rows.size() == 24 && rows.getCompound(0).getInt("count") == 27, "Log not restored");
+        bot.setOwnerUUID(java.util.UUID.randomUUID());
+        bot.activity.save(check);
+        h.assertTrue(check.getList("Activity", 10).isEmpty(), "History leaked to another owner");
+        h.succeed();
+    }
+
     private static final BlockPos STATION = new BlockPos(7, 1, 7);
 
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 200)
@@ -216,6 +276,37 @@ public class TrackerGameTests {
             }
             helper.assertTrue(kept, "the saved sighting keeps the entity id");
         }).thenExecute(bubie::discard).thenSucceed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 40)
+    public static void returnNoticeCapturesSenderAndCargo(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        BubieEntity robot = helper.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(4, 1, 4));
+        robot.setCustomName(Component.literal("Ronaldinha"));
+        robot.setLook(com.bubie.entity.Look.DEFAULT.withShell(3).withEyes(1));
+        helper.assertTrue(com.bubie.network.ReturnPayload.snapshot(robot, stack -> 0) == null, "empty trips stay quiet");
+        robot.storage().setItem(0, new ItemStack(net.minecraft.world.item.Items.COAL, 21));
+        robot.storage().setItem(1, new ItemStack(net.minecraft.world.item.Items.COAL, 13));
+        robot.storage().setItem(2, new ItemStack(net.minecraft.world.item.Items.CHARCOAL, 8));
+        var notice = com.bubie.network.ReturnPayload.snapshot(robot, stack -> 0);
+        helper.assertTrue(notice.sender().equals(robot.getUUID()) && notice.name().equals("Ronaldinha")
+                && notice.look() == robot.getLook().pack(), "portrait must match the sender");
+        helper.assertTrue(notice.count() == 34 && notice.mixed() && notice.icon().is(net.minecraft.world.item.Items.COAL)
+                && robot.storage().getItem(0).getCount() == 21, "count only the pictured item without removing cargo");
+        var reserved = com.bubie.network.ReturnPayload.snapshot(robot, stack -> stack.is(net.minecraft.world.item.Items.COAL) ? 22 : 8);
+        helper.assertTrue(reserved.count() == 12 && !reserved.mixed(), "reserves span stacks and never appear as cargo");
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        try {
+            com.bubie.network.ReturnPayload.CODEC.encode(buf, notice);
+            var decoded = com.bubie.network.ReturnPayload.CODEC.decode(buf);
+            helper.assertTrue(decoded.sender().equals(notice.sender()) && decoded.count() == 34 && decoded.mixed()
+                    && decoded.look() == notice.look() && decoded.icon().is(net.minecraft.world.item.Items.COAL),
+                    "return notice survives a network round trip");
+        } finally {
+            buf.release();
+        }
+        robot.discard();
+        helper.succeed();
     }
 
     /** BubieInfoPayload captures live vitals, tool and storage for the read-only Info screen. */

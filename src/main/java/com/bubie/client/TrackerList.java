@@ -46,7 +46,7 @@ public final class TrackerList {
 
     /** How far the list can be scrolled, in pixels. */
     public static int maxScroll(List<StationBubiesPayload.Entry> list, int h) {
-        return Math.max(0, list.size() * ROW - h);
+        return BubieUi.maxScroll(list.size(), ROW, h);
     }
 
     public static void draw(GuiGraphics g, Font font, int x, int y, int w, int h, List<StationBubiesPayload.Entry> list, int scroll) {

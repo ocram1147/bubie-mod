@@ -95,12 +95,15 @@ public class BubieInfoScreen extends Screen {
         boolean backHover = mouseX >= backX && mouseX < backX + backW && mouseY >= backY && mouseY < backY + backH;
         BubieUi.button(g, theme, font, backX, backY, backW, backH, backLabel, false, backHover);
 
-        String titleText = font.plainSubstrByWidth(name, W - 78);
+        String titleText = font.plainSubstrByWidth(name, W - (hand == null ? 78 : 104));
         g.drawString(font, titleText, backX + backW + 5, top + 7, theme.ink(), false);
 
         Component roTag = Component.translatable("bubie.ui.info.readonly");
         int roW = font.width(roTag);
-        g.drawString(font, roTag, left + W - PAD - roW + 2, top + 7, theme.inkSoft(), false);
+        if (hand != null) BubieUi.button(g, theme, font, left + W - 69, backY, 61, backH,
+                Component.translatable("bubie.remote.orders"), false,
+                mouseX >= left + W - 69 && mouseX < left + W - 8 && mouseY >= backY && mouseY < backY + backH);
+        else g.drawString(font, roTag, left + W - PAD - roW + 2, top + 7, theme.inkSoft(), false);
 
         // Top CRT telemetry block: face + job + status + coords + vitals bars
         int sx = left + PAD - 2, sy = top + 21, sw = W - PAD * 2 + 4, sh = online ? 70 : 68;
@@ -141,16 +144,16 @@ public class BubieInfoScreen extends Screen {
             String enVal = nf.format(info.energy()) + " FE (" + enPct + "%)";
             g.drawString(font, enLabel, barX, sy + 52, BubieUi.DIM, false);
             g.drawString(font, enVal, barX + barW - font.width(enVal), sy + 52,
-                    enPct < 10 ? BubieUi.RED : theme.accent(), false);
-            BubieUi.bar(g, theme, barX, sy + 61, barW, 3, enFrac, enPct < 10 ? BubieUi.RED : theme.accent());
+                    BubieUi.energy(enFrac), false);
+            BubieUi.bar(g, theme, barX, sy + 61, barW, 3, enFrac, BubieUi.energy(enFrac));
         } else {
             int pct = info != null ? info.energy() : fallback.energy();
             String enLabel = Component.translatable("bubie.ui.info.energy").getString();
             String enVal = pct + "%";
             g.drawString(font, enLabel, barX, sy + 39, BubieUi.DIM, false);
             g.drawString(font, enVal, barX + barW - font.width(enVal), sy + 39,
-                    pct < 10 ? BubieUi.RED : theme.accent(), false);
-            BubieUi.bar(g, theme, barX, sy + 48, barW, 3, pct / 100F, pct < 10 ? BubieUi.RED : theme.accent());
+                    BubieUi.energy(pct / 100F), false);
+            BubieUi.bar(g, theme, barX, sy + 48, barW, 3, pct / 100F, BubieUi.energy(pct / 100F));
             Component offlineMsg = Component.translatable(info == null ? "bubie.ui.info.loading" : "bubie.ui.info.offline");
             g.drawString(font, font.plainSubstrByWidth(offlineMsg.getString(), barW), barX, sy + 56, BubieUi.AMBER, false);
             return;
@@ -227,6 +230,11 @@ public class BubieInfoScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && hand != null && mouseX >= left + W - 69 && mouseX < left + W - 8
+                && mouseY >= backY && mouseY < backY + backH) {
+            minecraft.setScreen(new RemoteScreen(this, hand, fallback));
+            return true;
+        }
         if (button == 0 && mouseX >= backX && mouseX < backX + backW && mouseY >= backY && mouseY < backY + backH) {
             if (minecraft != null) {
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));

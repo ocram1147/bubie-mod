@@ -40,7 +40,7 @@ public final class BubieCam {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || entry.elsewhere() || entry.id() <= 0) return null;
         Entity entity = mc.level.getEntity(entry.id());
-        return entity instanceof BubieEntity bubie && !bubie.isRemoved() ? bubie : null;
+        return entity instanceof BubieEntity bubie && bubie.getUUID().equals(entry.uuid()) && !bubie.isRemoved() ? bubie : null;
     }
 
     /** Switches the camera to that Bubie's head; returns false when the client does not have it loaded. */

@@ -22,6 +22,121 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Bubie.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class CourierGameTests {
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 700)
+    public static void deliveryWithoutArea(GameTestHelper helper) { checkDelivery(helper, 0); }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 700)
+    public static void refillDeficit(GameTestHelper helper) { checkDelivery(helper, 1); }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 700)
+    public static void fullTarget(GameTestHelper helper) { checkDelivery(helper, 2); }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 700)
+    public static void separateQuantities(GameTestHelper helper) { checkDelivery(helper, 3); }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 700)
+    public static void separateStockTargets(GameTestHelper helper) { checkDelivery(helper, 4); }
+
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 700)
+    public static void specificBeforeTag(GameTestHelper helper) { checkDelivery(helper, 5); }
+
+    private static void checkDelivery(GameTestHelper helper, int scenario) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        BlockPos a = new BlockPos(2, 1, 2), b = new BlockPos(10, 1, 2);
+        helper.setBlock(a, Blocks.CHEST);
+        helper.setBlock(b, Blocks.CHEST);
+        ChestBlockEntity src = helper.getBlockEntity(a), dst = helper.getBlockEntity(b);
+        src.setItem(0, new ItemStack(Items.DIRT, 12));
+        src.setItem(1, new ItemStack(Items.COAL, 32));
+        BubieEntity bot = helper.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(4, 1, 2));
+        bot.setEnergy(40000);
+        bot.setJob(JobType.COURIER);
+        bot.setCourierMode(CourierMode.DELIVERY);
+        bot.setChest(helper.absolutePos(a));
+        var rule = new net.minecraft.nbt.CompoundTag();
+        rule.putLong("target", helper.absolutePos(b).asLong());
+        rule.putString("dimension", bot.level().dimension().location().toString());
+        rule.putBoolean("active", true);
+        rule.putInt("amount", 17);
+        if (scenario == 1) {
+            dst.setItem(0, new ItemStack(Items.COAL, 10));
+            rule.putInt("kind", 2);
+        } else if (scenario == 2) {
+            for (int i = 0; i < dst.getContainerSize(); i++) dst.setItem(i, new ItemStack(Items.DIRT, 64));
+        }
+        if (scenario >= 3) {
+            rule.putBoolean("split", true);
+            rule.putInt("amount0", 7);
+            rule.putInt("amount1", 3);
+            rule.put("slot1", new ItemStack(Items.DIRT).save(bot.registryAccess()));
+            if (scenario == 4) {
+                dst.setItem(0, new ItemStack(Items.COAL, 4));
+                dst.setItem(1, new ItemStack(Items.DIRT, 2));
+                rule.putInt("kind", 2);
+            }
+        }
+        rule.putInt("filter", 1);
+        rule.put("slot0", new ItemStack(Items.COAL).save(bot.registryAccess()));
+        if (scenario == 5) {
+            src.setItem(0, new ItemStack(Items.OAK_LOG, 12));
+            src.setItem(1, new ItemStack(Items.BIRCH_LOG, 12));
+            rule.put("slot0", new ItemStack(Items.SPRUCE_LOG).save(bot.registryAccess()));
+            rule.putString("tag0", "minecraft:logs");
+            rule.put("slot1", new ItemStack(Items.OAK_LOG).save(bot.registryAccess()));
+        }
+        var all = new net.minecraft.nbt.CompoundTag();
+        all.put("COURIER", rule);
+        bot.setOrderData(all);
+        bot.setMode(Mode.WORK);
+        helper.succeedWhen(() -> {
+            if (scenario == 5) {
+                helper.assertTrue(!bot.orders().data().getBoolean("active") && dst.countItem(Items.OAK_LOG) == 3
+                        && dst.countItem(Items.BIRCH_LOG) == 7, "Specific sample did not take priority");
+                return;
+            }
+            if (scenario >= 3) {
+                boolean stock = scenario == 4;
+                helper.assertTrue(stock ? bot.getStatus() == com.bubie.entity.Status.DONE
+                        : !bot.orders().data().getBoolean("active"), "Waiting for both lines");
+                helper.assertTrue(dst.countItem(Items.COAL) == 7 && dst.countItem(Items.DIRT) == 3
+                        && src.countItem(Items.COAL) == (stock ? 29 : 25)
+                        && src.countItem(Items.DIRT) == (stock ? 11 : 9), "Wrong per-item totals");
+                return;
+            }
+            if (scenario == 2) {
+                helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.CHEST_FULL
+                        && src.countItem(Items.COAL) == 32 && !bot.hasStoredItems(), "Pulled into full route");
+                return;
+            }
+            if (scenario == 1) {
+                helper.assertTrue(bot.getStatus() == com.bubie.entity.Status.DONE && dst.countItem(Items.COAL) == 17
+                        && src.countItem(Items.COAL) == 25, "Missed stock target");
+                return;
+            }
+            helper.assertTrue(!bot.orders().data().getBoolean("active"), "Still working");
+            helper.assertTrue(dst.countItem(Items.COAL) == 17 && src.countItem(Items.COAL) == 15
+                    && src.countItem(Items.DIRT) == 12, "Wrong cargo");
+        });
+    }
+
+    @GameTest(template = BubieGameTests.FIELD)
+    public static void collectorFiltersAreLocal(GameTestHelper helper) {
+        BubieEntity bot = helper.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(4, 1, 2));
+        bot.setJob(JobType.COLLECTOR);
+        var rule = new net.minecraft.nbt.CompoundTag();
+        rule.putInt("filter", 1);
+        rule.put("slot0", new ItemStack(Items.OAK_LOG).save(bot.registryAccess()));
+        rule.putString("tag0", "minecraft:logs");
+        var all = new net.minecraft.nbt.CompoundTag();
+        all.put("COLLECTOR", rule);
+        bot.setOrderData(all);
+        helper.assertTrue(bot.orders().acceptDrop(new ItemStack(Items.BIRCH_LOG)), "Log tag missed");
+        helper.assertTrue(!bot.orders().acceptDrop(new ItemStack(Items.OAK_PLANKS)), "Planks matched logs");
+        bot.setJob(JobType.GUARD);
+        helper.assertTrue(bot.orders().acceptDrop(new ItemStack(Items.OAK_PLANKS)), "Filter leaked");
+        helper.succeed();
+    }
+
 
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 2400)
     public static void courierSortsIntoFramedMatchingAndEmptyChests(GameTestHelper helper) {

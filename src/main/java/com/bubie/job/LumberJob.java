@@ -49,7 +49,7 @@ public class LumberJob extends Job {
 
     @Override
     public boolean isTarget(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!state.is(BlockTags.LOGS)) return false;
+        if (!state.is(BlockTags.LOGS) || !bubie.orders().block(state)) return false;
         BlockState below = level.getBlockState(pos.below());
         if (below.is(BlockTags.LOGS)) return false;
         if (!below.is(BlockTags.DIRT) && !below.is(Tags.Blocks.STONES) && !below.is(BlockTags.SAND)) return false;
@@ -114,7 +114,7 @@ public class LumberJob extends Job {
         for (BlockPos log : logs) {
             ItemStack use = tool;
             if (!use.isEmpty() && use.isDamageableItem() && use.getMaxDamage() - use.getDamageValue() <= 2) use = ItemStack.EMPTY;
-            if (!level.getBlockState(log).is(BlockTags.LOGS)) continue;
+            if (!level.getBlockState(log).is(BlockTags.LOGS) || !bubie.orders().block(level.getBlockState(log))) continue;
             if (!BlockBreaker.breakBlock(bubie, log, use)) {
                 if (!any) return false;
                 break;

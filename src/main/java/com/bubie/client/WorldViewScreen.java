@@ -113,7 +113,7 @@ public class WorldViewScreen extends Screen {
         } else if (orbiting() && press != Press.CAMERA && OrbitCamera.hovered() != null && OrbitCamera.hoveredKind() >= 0) {
             boolean near = OrbitCamera.inReach();
             tip = !near ? Component.translatable("bubie.ui.view.too_far")
-                    : Component.translatable(OrbitCamera.hoveredKind() == WorldTargets.HOME ? "bubie.ui.view.pick_home" : "bubie.ui.view.pick_chest");
+                    : Component.translatable(OrbitCamera.hoveredKind() == WorldTargets.HOME ? "bubie.ui.view.pick_home" : bubie.orders().delivery() ? "bubie.order.pick" : "bubie.ui.view.pick_chest");
             if (!near) tipColor = BubieUi.RED;
         }
         if (tip != null) {
@@ -313,6 +313,7 @@ public class WorldViewScreen extends Screen {
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6F));
             return;
         }
+        if (kind == WorldTargets.CHEST && bubie.orders().delivery() && hasControlDown()) kind = WorldTargets.DESTINATION;
         PacketDistributor.sendToServer(new PickTargetPayload(bubie.getId(), kind, at));
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }

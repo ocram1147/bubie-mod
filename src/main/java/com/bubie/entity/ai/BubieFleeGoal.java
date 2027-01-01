@@ -7,7 +7,7 @@ import com.bubie.entity.Status;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.monster.Monster;
 
-/** Bubies don't fight: they run from monsters and go back to what they were doing. */
+/** Non-guards and critically damaged guards retreat from monsters. */
 public class BubieFleeGoal extends AvoidEntityGoal<Monster> {
     private final BubieEntity bubie;
 
@@ -19,8 +19,9 @@ public class BubieFleeGoal extends AvoidEntityGoal<Monster> {
     @Override
     public boolean canUse() {
         // a working Guard stands its ground (it still runs when it is almost broken)
-        boolean guarding = bubie.getMode() == Mode.WORK && bubie.getJob() == JobType.GUARD
-                && bubie.getHealth() > bubie.getMaxHealth() * 0.25F;
+        boolean guarding = bubie.getJob() == JobType.GUARD
+                && (bubie.getMode() == Mode.WORK && bubie.getHealth() > bubie.getMaxHealth() * 0.25F
+                || CompanionGoal.ready(bubie) && bubie.getOwner() != null);
         // a Dummy is there to be hit: it does not run from monsters either
         return bubie.getMode() != Mode.STAY && !guarding && !bubie.isDummy() && super.canUse();
     }

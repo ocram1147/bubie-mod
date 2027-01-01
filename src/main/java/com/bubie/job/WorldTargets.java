@@ -21,7 +21,7 @@ import javax.annotation.Nullable;
  * from at most 12 blocks away). The client's choice of kind is checked again here.
  */
 public final class WorldTargets {
-    public static final int CHEST = 0, HOME = 1;
+    public static final int CHEST = 0, HOME = 1, DESTINATION = 2;
     /** How far the clicked block may be from the Bubie, at least (a bigger allowed area raises it). */
     private static final int MIN_REACH = 48;
 
@@ -41,6 +41,10 @@ public final class WorldTargets {
             if (!level.getBlockState(pos).is(Bubie.STATION.get())) return Result.NOT_STATION;
             bubie.setHome(pos);
             result = Result.HOME_SET;
+        } else if (kind == DESTINATION && bubie.orders().delivery() && bubie.isOwnedBy(player)) {
+            if (level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) == null) return Result.NOT_CONTAINER;
+            bubie.orders().destination(pos);
+            result = Result.CHEST_SET;
         } else if (kind == CHEST) {
             if (level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) == null) return Result.NOT_CONTAINER;
             bubie.setChest(pos);

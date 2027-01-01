@@ -31,6 +31,10 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Jade asserts every plugin's config translations under -ea; players never run with assertions.
             jvmArgument '-da'
+            if (project.hasProperty('uiShots')) {
+                systemProperty 'bubie.uiShots', 'true'
+                programArguments.addAll '--width', '1280', '--height', '720'
+            }
             if (project.hasProperty('quickPlay')) {
                 programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
             }
@@ -115,6 +119,17 @@ repositories {
 }
 
 dependencies {
+    // Ghost ingredient targets are optional client plugins, never bundled in the release.
+    def viewers = project.findProperty('viewerDir')
+    def jei = viewers ? fileTree(dir: viewers, include: 'jei-1.21.1-neoforge-*.jar') : 'curse.maven:jei-238222:9882346'
+    def emi = viewers ? fileTree(dir: viewers, include: 'emi-1.1.*neoforge.jar') : 'curse.maven:emi-580555:8081408'
+    compileOnly jei
+    compileOnly emi
+    if (project.hasProperty('uiShots')) {
+        runtimeOnly jei
+        runtimeOnly emi
+        if (viewers) runtimeOnly fileTree(dir: viewers, include: 'mezz_config-*.jar')
+    }
     // Optional integration: compiled against, never required at runtime (see compat/jade).
     compileOnly 'curse.maven:jade-324717:8591319'   // Jade 15.10.6
     runtimeOnly 'curse.maven:jade-324717:8591319'

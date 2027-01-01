@@ -105,7 +105,7 @@ public class CourierJob extends Job {
         if (source == null) return false;
         for (int slot = 0; slot < source.getSlots(); slot++) {
             ItemStack stack = source.extractItem(slot, 64, true);
-            if (!stack.isEmpty() && amountWanted(level, stack.getItem()) > 0) return true;
+            if (bubie.orders().matches(stack) && amountWanted(level, stack.getItem()) > 0) return true;
         }
         return false;
     }
@@ -145,7 +145,7 @@ public class CourierJob extends Job {
         boolean took = false;
         for (int slot = 0; slot < source.getSlots(); slot++) {
             ItemStack peek = source.extractItem(slot, 64, true);
-            if (peek.isEmpty()) continue;
+            if (!bubie.orders().matches(peek)) continue;
             int want = Math.min(peek.getCount(), amountWanted(level, peek.getItem()));
             if (want <= 0) continue;
             ItemStack got = source.extractItem(slot, want, false);
@@ -317,7 +317,7 @@ public class CourierJob extends Job {
 
     private boolean carrying() {
         for (int i = 0; i < BubieEntity.STORAGE_SLOTS; i++) {
-            if (!bubie.storage().getItem(i).isEmpty()) return true;
+            if (bubie.orders().matches(bubie.storage().getItem(i))) return true;
         }
         return false;
     }
@@ -326,7 +326,7 @@ public class CourierJob extends Job {
         List<ItemStack> out = new ArrayList<>();
         for (int i = 0; i < BubieEntity.STORAGE_SLOTS; i++) {
             ItemStack stack = bubie.storage().getItem(i);
-            if (!stack.isEmpty()) out.add(stack);
+            if (bubie.orders().matches(stack)) out.add(stack);
         }
         return out;
     }
@@ -409,7 +409,7 @@ public class CourierJob extends Job {
         long now = level.getGameTime();
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.extractItem(slot, 64, true);
-            if (!stack.isEmpty() && hasDestination(level, stack, now)) return true;
+            if (bubie.orders().matches(stack) && hasDestination(level, stack, now)) return true;
         }
         return false;
     }
@@ -448,7 +448,7 @@ public class CourierJob extends Job {
         long now = level.getGameTime();
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack peek = handler.extractItem(slot, SORT_TRIP, true);
-            if (peek.isEmpty() || !hasDestination(level, peek, now)) continue;
+            if (!bubie.orders().matches(peek) || !hasDestination(level, peek, now)) continue;
             ItemStack got = handler.extractItem(slot, SORT_TRIP, false);
             if (got.isEmpty()) continue;
             ItemStack rest = bubie.insert(got);
@@ -466,7 +466,7 @@ public class CourierJob extends Job {
         boolean moved = false, leftover = false;
         for (int i = 0; i < BubieEntity.STORAGE_SLOTS; i++) {
             ItemStack stack = bubie.storage().getItem(i);
-            if (stack.isEmpty() || rank(handler, List.of(stack), filters) < 0) continue;
+            if (!bubie.orders().matches(stack) || rank(handler, List.of(stack), filters) < 0) continue;
             ItemStack out = stack.copy();
             ItemStack rest = ItemHandlerHelper.insertItemStacked(handler, out, false);
             int sent = out.getCount() - rest.getCount();

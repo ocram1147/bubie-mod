@@ -127,17 +127,19 @@ public class RancherJob extends Job {
         for (LivingEntity animal : animals) {
             if (!(animal instanceof Sheep sheep)) continue;
             if (sheep.isBaby() || !sheep.readyForShearing() || blocked(sheep, now)) continue;
-            if (!readyShears()) continue;
+            var wool = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                    net.minecraft.resources.ResourceLocation.withDefaultNamespace(sheep.getColor().getName() + "_wool"));
+            if (!bubie.orders().matches(wool.getDefaultInstance()) || !readyShears()) continue;
             return new Task(sheep.getId(), sheep.blockPosition(), Kind.SHEAR, null);
         }
 
         for (LivingEntity animal : animals) {
             if (!(animal instanceof Cow cow) || cow.isBaby()) continue;
             if (blocked(cow, now) || milked.containsKey(cow.getUUID())) continue;
-            if (cow instanceof MushroomCow && bubie.count(Items.BOWL) > 0) {
+            if (cow instanceof MushroomCow && bubie.count(Items.BOWL) > 0 && bubie.orders().matches(Items.MUSHROOM_STEW.getDefaultInstance())) {
                 return new Task(cow.getId(), cow.blockPosition(), Kind.BOWL, null);
             }
-            if (bubie.count(Items.BUCKET) > 0) {
+            if (bubie.count(Items.BUCKET) > 0 && bubie.orders().matches(Items.MILK_BUCKET.getDefaultInstance())) {
                 return new Task(cow.getId(), cow.blockPosition(), Kind.MILK, null);
             }
         }
@@ -151,7 +153,7 @@ public class RancherJob extends Job {
                     if (!(animals.get(j) instanceof Animal b) || b.getClass() != a.getClass()) continue;
                     if (!readyToBreed(b) || blocked(b, now)) continue;
                     Item food = foodFor(a, b);
-                    if (food != null) return new Task(a.getId(), a.blockPosition(), Kind.FEED, food);
+                    if (food != null && bubie.orders().matches(food.getDefaultInstance())) return new Task(a.getId(), a.blockPosition(), Kind.FEED, food);
                 }
             }
         }

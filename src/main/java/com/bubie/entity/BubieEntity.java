@@ -10,6 +10,7 @@ import com.bubie.data.BubieRegistry;
 import com.bubie.entity.ai.BubieFleeGoal;
 import com.bubie.entity.ai.BubieSocialGoal;
 import com.bubie.entity.ai.FollowOwnerGoal;
+import com.bubie.entity.ai.CompanionGoal;
 import com.bubie.entity.ai.RestGoal;
 import com.bubie.entity.ai.WorkGoal;
 import com.bubie.item.BubieItem;
@@ -93,6 +94,14 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     private static final EntityDataAccessor<Byte> DATA_MINE_MODE = define(EntityDataSerializers.BYTE);
     /** The way the Miner's tunnel goes (a Direction's 3D data value), or -1: along the area's long side. */
     private static final EntityDataAccessor<Byte> DATA_TUNNEL_DIR = define(EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<CompoundTag> ORDERS = define(EntityDataSerializers.COMPOUND_TAG);
+    private final com.bubie.job.Orders orders = new com.bubie.job.Orders(this);
+
+    public final com.bubie.job.ActivityLog activity = new com.bubie.job.ActivityLog(this);
+    public com.bubie.job.Orders orders() { return orders; }
+    public CompoundTag orderData() { return entityData.get(ORDERS); }
+    public void setOrderData(CompoundTag data) { entityData.set(ORDERS, data); }
+
     private static final EntityDataAccessor<Byte> DATA_COURIER_MODE = define(EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_FILTER = define(EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_FACE = define(EntityDataSerializers.BYTE);
@@ -244,6 +253,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         builder.define(DATA_JOB, (byte) JobType.NONE.ordinal());
         builder.define(DATA_MINE_MODE, (byte) MineMode.VEIN.ordinal());
         builder.define(DATA_TUNNEL_DIR, (byte) -1);
+        builder.define(ORDERS, new CompoundTag());
         builder.define(DATA_COURIER_MODE, (byte) CourierMode.GATHER.ordinal());
         builder.define(DATA_FILTER, (byte) DigFilter.ALL);
         builder.define(DATA_FACE, (byte) Face.IDLE.ordinal());
@@ -278,11 +288,12 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         goalSelector.addGoal(2, new BubieFleeGoal(this));
         goalSelector.addGoal(3, new RestGoal(this));
         goalSelector.addGoal(4, new WorkGoal(this));
-        goalSelector.addGoal(5, new FollowOwnerGoal(this));
+        goalSelector.addGoal(5, new CompanionGoal(this));
+        goalSelector.addGoal(6, new FollowOwnerGoal(this));
         // also flagless: a greeting or a glance, never in the way of work
-        goalSelector.addGoal(6, new BubieSocialGoal(this));
-        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6.0F));
-        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(7, new BubieSocialGoal(this));
+        goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 6.0F));
+        goalSelector.addGoal(9, new RandomLookAroundGoal(this));
     }
 
     // ---------------------------------------------------------------- synced state
@@ -294,6 +305,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     }
 
     public void setOwnerUUID(@Nullable UUID owner) {
+        if (!java.util.Objects.equals(owner, getOwnerUUID())) activity.clear();
         entityData.set(DATA_OWNER, Optional.ofNullable(owner));
     }
 
@@ -341,7 +353,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
      * that the trip would be a pathfinding marathon.
      */
     public void deliverLootHome(@Nullable Player requester) {
-        if (runner().isDelivering()) return;
+        if (runner().isDelivering() || orders.bring.active()) return;
         if (!canDeliverHome()) {
             if (requester != null) requester.displayClientMessage(Component.translatable("bubie.msg.no_home_or_empty"), true);
             return;
@@ -369,6 +381,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     public void setMode(Mode mode) {
         if (mode == getMode() || (mode == Mode.WORK && !getJob().works())) return;
         entityData.set(DATA_MODE, (byte) mode.ordinal());
+        if (mode == Mode.FOLLOW) setStatus(Status.FOLLOWING);
         getNavigation().stop();
         runner.reset();
     }
@@ -379,6 +392,8 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
 
     public void setJob(JobType job) {
         if (job == getJob()) return;
+        orders.bring.cancel();
+        orders.pause();
         entityData.set(DATA_JOB, (byte) job.ordinal());
         updateCarriedPreview();
         runner.reset();
@@ -415,6 +430,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
 
     public void setCourierMode(CourierMode mode) {
         if (mode == getCourierMode()) return;
+        orders.pause();
         entityData.set(DATA_COURIER_MODE, (byte) mode.ordinal());
         runner.reset();
     }
@@ -444,6 +460,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     public void setStatus(Status status) {
         Status old = getStatus();
         entityData.set(DATA_STATUS, (byte) status.ordinal());
+        if (old != status && status.problem) activity.add("status." + status.ordinal());
         if (old == status || level().isClientSide || tickCount - lastGestureTick < 100) return;
         if (status == Status.DONE) playGesture(Gesture.CELEBRATE);
         else if (status.problem && !old.problem) playGesture(Gesture.SHRUG);
@@ -1150,6 +1167,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     }
 
     public void setChest(@Nullable BlockPos pos) {
+        if (!java.util.Objects.equals(getChest(), pos)) orders.pause();
         entityData.set(DATA_CHEST, Optional.ofNullable(pos));
     }
 
@@ -1486,7 +1504,8 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
                 getNavigation().stop();
                 setStatus(Status.STAYING);
             }
-        } else if (getMode() == Mode.FOLLOW && getStatus() != Status.FLEEING && !runner.isDelivering()) {
+        } else if (getMode() == Mode.FOLLOW && getStatus() != Status.FLEEING && !runner.isDelivering()
+                && getStatus() != Status.GUARDING && getStatus() != Status.COLLECTING) {
             setStatus(Status.FOLLOWING);
         }
         if (getStatus().problem && tickCount % 40 == 0 && level() instanceof ServerLevel server) {
@@ -1518,6 +1537,8 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     private void vacuumItems() {
         double radius = chipCount(ChipType.MAGNET) > 0 ? 5.0 : 1.0;
         for (ItemEntity item : level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(radius, 0.5, radius))) {
+            if (getMode() == Mode.FOLLOW && getJob() == JobType.COLLECTOR && item.getTarget() != null
+                    && !item.getTarget().equals(getOwnerUUID())) continue;
             if (!item.hasPickUpDelay()) collect(item);
         }
     }
@@ -1536,7 +1557,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
 
     /** Puts as much of the drop as fits into storage; true if it took any. */
     public boolean collect(ItemEntity item) {
-        if (!item.isAlive()) return false;
+        if (!item.isAlive() || !orders.acceptDrop(item.getItem())) return false;
         ItemStack stack = item.getItem();
         int before = stack.getCount();
         ItemStack rest = insert(stack);
@@ -1816,6 +1837,8 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         tag.putByte("Job", (byte) getJob().ordinal());
         tag.putByte("MineMode", (byte) getMineMode().ordinal());
         tag.putByte("TunnelDir", entityData.get(DATA_TUNNEL_DIR));
+        activity.save(tag);
+        tag.put("Orders", orderData().copy());
         tag.putByte("CourierMode", (byte) getCourierMode().ordinal());
         tag.putByte("DigFilter", (byte) getDigFilter());
         tag.putByte("Radius", entityData.get(DATA_RADIUS));
@@ -1844,6 +1867,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
 
     public void readBubieData(CompoundTag tag) {
         setOwnerUUID(tag.hasUUID("Owner") ? tag.getUUID("Owner") : null);
+        activity.load(tag);
         entityData.set(DATA_MODE, tag.getByte("Mode"));
         entityData.set(DATA_JOB, tag.getByte("Job"));
         entityData.set(DATA_MINE_MODE, tag.getByte("MineMode"));
@@ -1863,6 +1887,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         setChest(tag.contains("Chest") ? BlockPos.of(tag.getLong("Chest")) : null);
         setHome(tag.contains("Home") ? BlockPos.of(tag.getLong("Home")) : null,
                 tag.contains("HomeDim") ? tag.getString("HomeDim") : null);
+        setOrderData(tag.getCompound("Orders").copy());
         inventory.load(tag);
         if (tag.contains("Tool")) {
             setItemSlot(EquipmentSlot.MAINHAND, ItemStack.parseOptional(registryAccess(), tag.getCompound("Tool")));

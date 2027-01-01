@@ -77,7 +77,7 @@ public class MinerJob extends Job {
     @Override
     public boolean isTarget(ServerLevel level, BlockPos pos, BlockState state) {
         if (state.isAir() || !state.getFluidState().isEmpty() || state.getDestroySpeed(level, pos) < 0) return false;
-        if (isOre(state)) return mode == MineMode.TUNNEL || exposed(level, pos);
+        if (isOre(state)) return bubie.orders().block(state) && (mode == MineMode.TUNNEL || exposed(level, pos));
         // tunnel blocks: anything in the way that isn't a block entity
         return mode == MineMode.TUNNEL && planned.contains(pos) && !state.hasBlockEntity()
                 && !state.getCollisionShape(level, pos).isEmpty(); // torches and grass can stay
@@ -89,7 +89,7 @@ public class MinerJob extends Job {
         ServerLevel level = (ServerLevel) bubie.level();
         while (!ores.isEmpty()) {
             BlockPos ore = ores.peek();
-            if (isOre(level.getBlockState(ore)) && !runner.isBlacklisted(ore)) return ore;
+            if (isOre(level.getBlockState(ore)) && bubie.orders().block(level.getBlockState(ore)) && !runner.isBlacklisted(ore)) return ore;
             ores.poll();
         }
         while (planIndex < plan.size()) {

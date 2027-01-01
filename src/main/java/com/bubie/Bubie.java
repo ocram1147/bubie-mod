@@ -21,8 +21,12 @@ import com.bubie.network.BubieCommandPayload;
 import com.bubie.network.BubieInfoPayload;
 import com.bubie.network.BubieInfoRequestPayload;
 import com.bubie.network.RenamePayload;
+import com.bubie.network.OrderPayload;
 import com.bubie.network.StationBubiesPayload;
+import com.bubie.network.ReturnPayload;
 import com.bubie.network.TrackerRequestPayload;
+import com.bubie.network.RemoteRequest;
+import com.bubie.network.RemoteState;
 import com.bubie.network.WirelessFuelPayload;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -150,8 +154,12 @@ public class Bubie {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, STATION_BE.get(), (be, side) -> be.storageHandler());
             event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, STATION_BE.get(), (be, side) -> be.energy());
         });
-        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1")
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("5")
+                .playToServer(com.bubie.network.FilterDrop.TYPE, com.bubie.network.FilterDrop.CODEC, com.bubie.network.FilterDrop::handle)
+                .playToServer(RemoteRequest.TYPE, RemoteRequest.CODEC, RemoteRequest::handle)
+                .playToClient(RemoteState.TYPE, RemoteState.CODEC, RemoteState::handle)
                 .playToServer(BubieCommandPayload.TYPE, BubieCommandPayload.STREAM_CODEC, BubieCommandPayload::handle)
+                .playToServer(OrderPayload.TYPE, OrderPayload.STREAM_CODEC, OrderPayload::handle)
                 .playToServer(RenamePayload.TYPE, RenamePayload.STREAM_CODEC, RenamePayload::handle)
                 .playToServer(TrackerRequestPayload.TYPE, TrackerRequestPayload.STREAM_CODEC, TrackerRequestPayload::handle)
                 .playToServer(BubieInfoRequestPayload.TYPE, BubieInfoRequestPayload.STREAM_CODEC, BubieInfoRequestPayload::handle)
@@ -164,6 +172,7 @@ public class Bubie {
                         com.bubie.network.PetBubiePayload::handle)
                 .playToServer(com.bubie.network.CarryBubiePayload.TYPE, com.bubie.network.CarryBubiePayload.STREAM_CODEC,
                         com.bubie.network.CarryBubiePayload::handle)
+                .playToClient(ReturnPayload.TYPE, ReturnPayload.CODEC, ReturnPayload::handle)
                 .playToClient(StationBubiesPayload.TYPE, StationBubiesPayload.STREAM_CODEC, StationBubiesPayload::handle)
                 .playToClient(BubieInfoPayload.TYPE, BubieInfoPayload.STREAM_CODEC, BubieInfoPayload::handle)
                 .playToClient(com.bubie.network.DummyLogPayload.TYPE, com.bubie.network.DummyLogPayload.STREAM_CODEC,

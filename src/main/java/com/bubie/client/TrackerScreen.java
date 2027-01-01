@@ -29,6 +29,8 @@ public class TrackerScreen extends Screen {
     private final List<TrackerList.RowHit> camHits = new ArrayList<>();
     private final List<TrackerList.RowHit> infoHits = new ArrayList<>();
     private int left, top, scroll, ticks;
+    private final StationRadar radar = new StationRadar();
+    private boolean gps;
 
     public TrackerScreen(InteractionHand hand) {
         super(Component.translatable("item.bubie.wireless_station"));
@@ -100,28 +102,22 @@ public class TrackerScreen extends Screen {
         for (int lineY = sy + 2; lineY < sy + sh - 1; lineY += 4) {
             g.fill(sx + 1, lineY, sx + sw - 1, lineY + 1, 0x12000000);
         }
-        scroll = Mth.clamp(scroll, 0, TrackerList.maxScroll(list, listHeight()));
         camHits.clear();
         infoHits.clear();
         Set<Integer> live = new HashSet<>();
-        for (StationBubiesPayload.Entry e : list) {
-            if (BubieCam.find(e) != null) live.add(e.id());
+        if (gps) {
+            radar.draw(g, font, sx + 4, sy + 4, list, ticks, mouseX, mouseY);
+        } else {
+            scroll = Mth.clamp(scroll, 0, TrackerList.maxScroll(list, listHeight()));
+            for (StationBubiesPayload.Entry e : list) {
+                if (BubieCam.find(e) != null) live.add(e.id());
+            }
+            TrackerList.draw(g, font, left + PAD + 1, top + TOP + 1, W - PAD * 2 - 2, listHeight() - 2, list, scroll,
+                    new TrackerList.ActionColumn(mouseX, mouseY, BubieCam.watchingId(), live, camHits, infoHits));
         }
-        TrackerList.draw(g, font, left + PAD + 1, top + TOP + 1, W - PAD * 2 - 2, listHeight() - 2, list, scroll,
-                new TrackerList.ActionColumn(mouseX, mouseY, BubieCam.watchingId(), live, camHits, infoHits));
-
-        // Decorative handheld lower deck
-        int fy = top + H - FOOTER + 2;
-        int dx = left + PAD + 4;
-        g.fill(dx + 3, fy + 1, dx + 6, fy + 10, BubieUi.OUTLINE);
-        g.fill(dx, fy + 4, dx + 9, fy + 7, BubieUi.OUTLINE);
-        g.fill(dx + 4, fy + 2, dx + 5, fy + 9, 0xFF565B72);
-        g.fill(dx + 1, fy + 5, dx + 8, fy + 6, 0xFF565B72);
-        int gx = left + W / 2 - 14;
-        for (int i = 0; i < 4; i++) {
-            g.fill(gx + i * 8, fy + 4, gx + i * 8 + 5, fy + 6, BubieUi.CREAM_DEEP);
-            g.fill(gx + i * 8, fy + 6, gx + i * 8 + 5, fy + 7, BubieUi.CREAM_HI);
-        }
+        BubieUi.button(g, font, left + PAD, fuelY(), 44, FUEL_H,
+                gps ? Component.translatable("bubie.gps.list") : Component.literal("GPS"), false, overGps(mouseX, mouseY));
+        if (gps) g.drawString(font, radar.range() + " m", left + PAD + 49, fuelY() + 3, BubieUi.INK, false);
         // Fuel: the linked Station's fuel slot, to refuel it from here
         boolean overFuel = overFuel(mouseX, mouseY);
         BubieUi.button(g, font, fuelX(), fuelY(), fuelW(), FUEL_H, Component.translatable("bubie.ui.wireless_fuel.button"),
@@ -159,12 +155,29 @@ public class TrackerScreen extends Screen {
         return top + H - FOOTER + 1;
     }
 
+    private boolean overGps(double x, double y) {
+        return x >= left + PAD && x < left + PAD + 44 && y >= fuelY() && y < fuelY() + FUEL_H;
+    }
+
     private boolean overFuel(double mx, double my) {
         return mx >= fuelX() && mx < fuelX() + fuelW() && my >= fuelY() && my < fuelY() + FUEL_H;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && overGps(mouseX, mouseY)) {
+            gps = !gps;
+            playClick();
+            return true;
+        }
+        if ((button == 0 || button == 1) && gps) {
+            var selected = radar.hit(mouseX, mouseY);
+            if (selected != null && minecraft != null) {
+                playClick();
+                minecraft.setScreen(button == 1 ? new RemoteScreen(this, hand, selected) : new BubieInfoScreen(selected, hand));
+                return true;
+            }
+        }
         if (button == 0 && overFuel(mouseX, mouseY)) {
             playClick();
             PacketDistributor.sendToServer(new WirelessFuelPayload());
@@ -214,6 +227,10 @@ public class TrackerScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (gps) {
+            radar.zoom(scrollY);
+            return true;
+        }
         scroll = Mth.clamp(scroll - (int) (scrollY * TrackerList.ROW / 2), 0,
                 TrackerList.maxScroll(StationBubiesPayload.latest, listHeight()));
         return true;

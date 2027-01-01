@@ -36,6 +36,7 @@ public class FarmJob extends Job {
 
     @Override
     public boolean isTarget(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!bubie.orders().block(state)) return false;
         Block block = state.getBlock();
         if (block instanceof CropBlock crop) return crop.isMaxAge(state);
         if (block instanceof NetherWartBlock) return state.getValue(NetherWartBlock.AGE) >= 3;

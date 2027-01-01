@@ -27,6 +27,9 @@ import net.minecraft.world.entity.ai.util.LandRandomPos;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import com.bubie.network.ReturnPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
@@ -224,7 +227,7 @@ public class JobRunner {
             case DIGGER -> new DigJob(bubie, area, bubie.getDigFilter());
             case QUARRY -> new QuarryJob(bubie, area);
             case FARMER -> new FarmJob(bubie, area);
-            case MINER -> new MinerJob(bubie, area, bubie.getMineMode());
+            case MINER -> new MinerJob(bubie, area, bubie.orders().bring.active() ? MineMode.VEIN : bubie.getMineMode());
             case COLLECTOR -> new CollectJob(bubie, area);
             case BUILDER -> new BuilderJob(bubie, area);
             case COURIER -> new CourierJob(bubie, area);
@@ -264,7 +267,17 @@ public class JobRunner {
             idle(Status.NEEDS_PROGRAM);
             return;
         }
-        WorkArea area = bubie.getWorkArea();
+        if (bubie.orders().delivery()) {
+            if (!bubie.hasEnergy()) idle(Status.NO_ENERGY);
+            else bubie.orders().tick(level());
+            return;
+        }
+        BringOrder bring = bubie.orders().bring;
+        if (bring.active()) {
+            if (!bubie.hasEnergy()) { idle(Status.NO_ENERGY); return; }
+            if (bring.tick(level())) return;
+        }
+        WorkArea area = bring.active() ? bring.area() : bubie.getWorkArea();
         if (area == null) {
             idle(Status.NO_AREA);
             return;
@@ -405,6 +418,22 @@ public class JobRunner {
         }
         bubie.setStatus(Status.DEPOSITING);
         setState(State.DEPOSIT);
+        announceReturn(true);
+    }
+
+    private long nextReturnNotice;
+
+    private void announceReturn(boolean requested) {
+        if (bubie.getOwnerUUID() == null || depositPos == null) return;
+        long now = level().getGameTime();
+        // Keep short farm loops and repeated attempts at a full chest quiet.
+        if (!requested && (now < nextReturnNotice || bubie.distanceToSqr(Vec3.atCenterOf(depositPos)) < 64)) return;
+        ServerPlayer player = level().getServer().getPlayerList().getPlayer(bubie.getOwnerUUID());
+        if (player == null) return;
+        ReturnPayload notice = ReturnPayload.snapshot(bubie, requested ? stack -> 0 : this::keep);
+        if (notice == null) return;
+        PacketDistributor.sendToPlayer(player, notice);
+        nextReturnNotice = now + 1200;
     }
 
     /** Walks home, unloads and ends the trip; the storage stays full only when the container is too. */
@@ -445,6 +474,11 @@ public class JobRunner {
     // ------------------------------------------------------------------ SEEK
 
     private void seek() {
+        BringOrder bring = bubie.orders().bring;
+        if (bring.active() && (bring.carried() >= bring.amount() || !bubie.hasFreeSlot())) {
+            bring.goBack();
+            return;
+        }
         if (job instanceof GuardJob guard) {
             LivingEntity enemy = guard.findEnemy();
             if (enemy != null) {
@@ -479,6 +513,11 @@ public class JobRunner {
             return; // still scanning
         }
         if (next == NOTHING) {
+            if (bring.active()) {
+                if (access.hasScars()) setState(State.RESTORE);
+                else bring.goBack();
+                return;
+            }
             if (sorting) {
                 // a Sorter with a full load and nowhere to put it: say so instead of walking in circles
                 rest(bubie.hasStoredItems() ? Status.CHEST_FULL : Status.NOTHING_TO_DO, 100);
@@ -540,7 +579,7 @@ public class JobRunner {
         double bestDist = maxDistanceSqr;
         for (ItemEntity item : level().getEntitiesOfClass(ItemEntity.class, jobArea.box().inflate(1.0, 2.0, 1.0))) {
             if (!item.isAlive() || item.hasPickUpDelay() || skipped(item)) continue;
-            if (outOfReachDrop(item)) continue;
+            if (!bubie.orders().acceptDrop(item.getItem()) || outOfReachDrop(item)) continue;
             double d = item.distanceToSqr(bubie);
             if (d < bestDist) {
                 bestDist = d;
@@ -609,7 +648,7 @@ public class JobRunner {
 
     @Nullable
     private LivingEntity enemy;
-    private int attackCooldown;
+    private int nextGuardStrike;
 
     /** Chase the monster and hit it with the tool-slot weapon; back to watching when it is gone. */
     private boolean fight() {
@@ -621,24 +660,30 @@ public class JobRunner {
             return true;
         }
         bubie.setStatus(Status.GUARDING);
+        if (!guardAttack(enemy) && (stateTicks % 10 == 1 || bubie.getNavigation().isDone())) {
+            bubie.getNavigation().moveTo(enemy, 1.25);
+        }
+        return true;
+    }
+
+    /** Shared melee timing, tool wear and energy cost for patrols and escorts. */
+    public boolean guardAttack(LivingEntity enemy) {
         bubie.getLookControl().setLookAt(enemy, 30F, 30F);
-        if (attackCooldown > 0) attackCooldown--;
         double reach = bubie.getBbWidth() * 2 + enemy.getBbWidth() + 0.8;
-        if (bubie.distanceToSqr(enemy) <= reach * reach) {
+        if (bubie.distanceToSqr(enemy) <= reach * reach && bubie.hasLineOfSight(enemy)) {
             bubie.getNavigation().stop();
-            if (attackCooldown <= 0) {
+            if (bubie.tickCount >= nextGuardStrike) {
                 bubie.swing(InteractionHand.MAIN_HAND);
                 if (bubie.doHurtTarget(enemy)) {
                     ItemStack weapon = bubie.getTool();
                     if (weapon.isDamageableItem()) weapon.hurtAndBreak(1, bubie, EquipmentSlot.MAINHAND);
                 }
                 bubie.spendEnergy(5.0);
-                attackCooldown = 12;
+                nextGuardStrike = bubie.tickCount + 12;
             }
-        } else if (stateTicks % 10 == 1 || bubie.getNavigation().isDone()) {
-            bubie.getNavigation().moveTo(enemy, 1.25);
+            return true;
         }
-        return true;
+        return false;
     }
 
     private void move() {
@@ -719,7 +764,7 @@ public class JobRunner {
             }
             if (path == null || !path.canReach() && (!endsNear(path, target) || endsHere(path))) {
                 // no way there: make one, a block at a time
-                if (access.step(level(), target, job, 4.3, true)) {
+                if (!bubie.orders().bring.active() && access.step(level(), target, job, 4.3, true)) {
                     moveFails = 0;
                     return;
                 }
@@ -804,6 +849,13 @@ public class JobRunner {
                 selectBestTool(state);
             }
             ItemStack own = bubie.getTool();
+            if (job instanceof MinerJob && bubie.orders().bring.active()) {
+                var enchantments = own.get(DataComponents.ENCHANTMENTS);
+                if (enchantments != null && enchantments.entrySet().stream().anyMatch(e -> e.getKey().is(Enchantments.SILK_TOUCH))) {
+                    rest(Status.NO_TOOL, 60);
+                    return;
+                }
+            }
             boolean worn = own.isDamageableItem() && own.getMaxDamage() - own.getDamageValue() <= 2;
             boolean usable = !own.isEmpty() && !worn;
             if (state.requiresCorrectToolForDrops() && (!usable || !own.isCorrectToolForDrops(state))) {
@@ -1318,6 +1370,8 @@ public class JobRunner {
     /** Anything beyond what the job keeps (seeds, saplings, cobblestone)? */
     /** What the job keeps of an item, plus enough filler to close the holes it still has to close. */
     private int keep(ItemStack stack) {
+        if ((job instanceof QuarryJob || job instanceof CourierJob || job instanceof CollectJob || job instanceof GuardJob)
+                && !bubie.orders().matches(stack)) return Integer.MAX_VALUE;
         int keep = job.keep(stack);
         if (job.keepsTools() && isUsableTool(stack)) keep = Math.max(keep, BubieEntity.STORAGE_SLOTS);
         if (Job.isFiller(stack)) keep = Math.max(keep, access.scarCount());
@@ -1344,6 +1398,7 @@ public class JobRunner {
         }
         bubie.setStatus(Status.DEPOSITING);
         setState(State.DEPOSIT);
+        announceReturn(false);
     }
 
     private void deposit() {

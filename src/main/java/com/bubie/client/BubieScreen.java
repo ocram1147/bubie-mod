@@ -5,6 +5,14 @@ import com.bubie.BubieClientConfig;
 import com.bubie.BubieConfig;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.CourierMode;
+import com.bubie.job.Orders;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.client.renderer.Rect2i;
+import com.bubie.network.FilterDrop;
+import net.minecraft.core.registries.BuiltInRegistries;
+import com.bubie.job.BringOrder;
+import com.bubie.network.OrderPayload;
 import com.bubie.entity.DigFilter;
 import com.bubie.entity.Dj;
 import com.bubie.entity.DamageLog;
@@ -96,7 +104,7 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         double rx = mouseX - leftPos, ry = mouseY - topPos;
         for (Hit hit : hits) {
             if (hit.tip() != null && hit.contains(rx, ry)) {
-                g.renderTooltip(font, font.split(hit.tip(), 170), mouseX, mouseY);
+                BubieUi.tooltip(g, font, hit.tip(), mouseX, mouseY);
                 break;
             }
         }
@@ -144,7 +152,7 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         for (int i = 0; i < BubieEntity.STORAGE_SLOTS; i++) {
             int sx = x + BubieMenu.GRID_X + (i % 9) * 18, sy = y + BubieMenu.GRID_Y + (i / 9) * 18;
             if (i < open) BubieUi.slot(g, theme(), sx, sy);
-            else BubieUi.lockedSlot(g, theme(), sx, sy);
+            else BubieUi.lockedSlot(g, theme(), sx, sy, true);
         }
         if (tab == Tab.DJ) BubieUi.slot(g, theme(), x + BubieMenu.DISC_X, y + BubieMenu.DISC_Y);
         BubieUi.slot(g, theme(), x + BubieMenu.GRID_X, y + BubieMenu.EQUIP_Y);
@@ -157,7 +165,7 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         // energy bar
         if (bubie != null) {
             int bx = x + BubieMenu.GRID_X + 44, by = y + 126;
-            BubieUi.bar(g, theme(), bx, by, 90, 5, bubie.energyFraction(), bubie.energyFraction() < 0.1F ? BubieUi.RED : theme().accent());
+            BubieUi.bar(g, theme(), bx, by, 90, 5, bubie.energyFraction(), BubieUi.energy(bubie.energyFraction()));
         }
     }
 
@@ -214,9 +222,12 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
     private void drawName(GuiGraphics g, @Nullable BubieEntity bubie) {
         if (renaming()) return;
         Component name = bubie != null ? bubie.getDisplayName() : title;
-        g.drawString(font, name, BubieMenu.GRID_X, 7, theme().ink(), false);
+        String shown = BubieUi.fit(font, name.getString(), 86);
+        g.drawString(font, shown, BubieMenu.GRID_X, 7, theme().ink(), false);
         if (bubie == null) return;
-        int w = font.width(name);
+        int w = font.width(shown);
+        String cargo = orderLabel("load", menu.openSlots()).getString();
+        g.drawString(font, cargo, BubieMenu.GRID_X + 162 - font.width(cargo), 7, theme().inkSoft(), false);
         boolean hover = hover(BubieMenu.GRID_X - 1, 5, w + 13, 11);
         g.drawString(font, "✎", BubieMenu.GRID_X + w + 4, 7, hover ? theme().accentDark() : theme().inkMuted(), false);
     }
@@ -232,20 +243,16 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         if (bubie != null) {
             String pct = Math.round(bubie.energyFraction() * 100) + "%";
             g.drawString(font, pct, BubieMenu.GRID_X + 162 - font.width(pct), 124, theme().inkSoft(), false);
-            int open = menu.openSlots();
-            if (open < BubieEntity.STORAGE_SLOTS) {
-                int rowY = BubieMenu.GRID_Y + (open / 9) * 18 + 4;
-                Component lock = Component.translatable(bubie.drive().isEmpty() ? "bubie.ui.locked.no_drive" : "bubie.ui.locked");
-                g.drawString(font, lock, BubieMenu.GRID_X + (162 - font.width(lock)) / 2, rowY, theme().inkMuted(), false);
-            }
         }
         hits.clear();
+        stepAction = -1;
         if (bubie == null) return;
+        drawLocked(g, bubie);
         if (!renaming()) {
-            hits.add(new Hit(BubieMenu.GRID_X - 1, 5, font.width(bubie.getDisplayName()) + 13, 11, this::startRename,
+            hits.add(new Hit(BubieMenu.GRID_X - 1, 5, Math.min(86, font.width(bubie.getDisplayName())) + 13, 11, this::startRename,
                     Component.translatable("bubie.ui.rename.tip")));
         }
-        drawTabs(g);
+        drawTabs(g, bubie);
         int cx = PANEL_X + 4, cy = PANEL_Y + 22;
         switch (tab) {
             case JOB -> drawJob(g, bubie, cx, cy);
@@ -253,6 +260,26 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
             case STATUS -> drawStatus(g, bubie, cx, cy);
             case DJ -> drawDj(g, bubie, cx, cy);
         }
+    }
+
+    /**
+     * The storage rows its drive does not open yet: their outlines stay, and a plate over them names the item that
+     * opens them. The whole sentence is the tooltip, so no language has to fit it in.
+     */
+    private void drawLocked(GuiGraphics g, BubieEntity bubie) {
+        int open = menu.openSlots();
+        if (open >= BubieEntity.STORAGE_SLOTS) return;
+        boolean none = bubie.drive().isEmpty();
+        int x = BubieMenu.GRID_X, y = BubieMenu.GRID_Y + open / 9 * 18;
+        int w = 160, h = (BubieEntity.STORAGE_SLOTS - open) / 9 * 18 - 2;
+        Component item = Component.translatable(none ? "item.bubie.hard_drive" : "item.bubie.solid_state_drive");
+        String name = BubieUi.fit(font, item.getString(), w - 30);
+        int pw = font.width(name) + 19, px = x + (w - pw) / 2, py = y + (h - 13) / 2;
+        g.fill(px, py, px + pw, py + 13, BubieUi.faint(theme()));
+        g.fill(px + 1, py + 1, px + pw - 1, py + 12, theme().casing());
+        BubieUi.padlock(g, px + 4, py + 2, theme().inkSoft());
+        g.drawString(font, name, px + 14, py + 3, theme().inkSoft(), false);
+        tipArea(x, y, w, h, Component.translatable(none ? "bubie.ui.locked.no_drive" : "bubie.ui.locked"));
     }
 
     // ------------------------------------------------------------- panel parts (coordinates relative to the GUI)
@@ -271,23 +298,32 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         hits.add(new Hit(x, y, w, h, action, tip));
     }
 
-    /**
-     * A narrow button (the tab row, the mode row): the frame fills the width it is given and the label is shrunk just
-     * enough to fit inside it, so a longer word (Trabalhar, Trabajar) never runs over its neighbours.
-     */
     private void fittedButton(GuiGraphics g, int x, int y, int w, int h, Component label, boolean active, Runnable action,
                               @Nullable Component tip) {
-        boolean hover = hover(x, y, w, h);
-        BubieUi.button(g, theme(), font, x, y, w, h, Component.empty(), active, hover);
-        int tw = font.width(label);
-        float scale = tw > w - 4 ? (w - 4) / (float) tw : 1.0F;
-        g.pose().pushPose();
-        g.pose().translate(x + w / 2.0F, y + (h - 8 * scale) / 2.0F, 0.0F);
-        g.pose().scale(scale, scale, 1.0F);
-        int color = active ? theme().screenDeep() : hover ? theme().accentLight() : theme().accent();
-        g.drawString(font, label, -tw / 2, 0, color, false);
-        g.pose().popPose();
+        if (font.width(label) > w - 4) tip = tip == null ? label : label.copy().append("\n").append(tip);
+        button(g, x, y, w, h, label, active, action, tip);
+    }
+
+    /** A chosen value (see {@link BubieUi#field}); with an action, a click changes it. */
+    private void field(GuiGraphics g, int x, int y, int w, int h, Component text, String mark, @Nullable Runnable action,
+                       @Nullable Component tip) {
+        if (font.width(text) > w - 7 - (mark.isEmpty() ? 0 : font.width(mark) + 4)) {
+            tip = tip == null ? text : text.copy().append("\n").append(tip);
+        }
+        BubieUi.field(g, theme(), font, x, y, w, h, text, action == null ? "" : mark, hover(x, y, w, h));
         hits.add(new Hit(x, y, w, h, action, tip));
+    }
+
+    private void check(GuiGraphics g, int x, int y, int w, int h, Component text, boolean on, Runnable action, Component tip) {
+        if (font.width(text) > w - 10) tip = text.copy().append("\n").append(tip);
+        BubieUi.check(g, theme(), font, x, y, w, h, text, on, hover(x, y, w, h));
+        hits.add(new Hit(x, y, w, h, action, tip));
+    }
+
+    /** A square button with an item as its picture; the tooltip says what it does. */
+    private void iconButton(GuiGraphics g, int x, int y, int w, ItemStack icon, Runnable action, Component tip) {
+        button(g, x, y, w, 18, Component.empty(), false, action, tip);
+        g.renderItem(icon, x + (w - 16) / 2, y + 1);
     }
 
     private static Component tip(String key, Object... args) {
@@ -334,27 +370,22 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         if (y + font.split(help, PANEL_W - 8).size() * 10 <= PANEL_Y + PANEL_H - 2) paragraph(g, help, x, y, theme().dim());
     }
 
-    private void drawTabs(GuiGraphics g) {
-        // Tabs as wide as their labels plus a little air. Four words are wider than the panel in some languages, so
-        // the whole row is shrunk together instead of letting the labels touch: same padding everywhere.
-        Tab[] tabs = Tab.values();
-        int n = tabs.length, gap = 1, pad = 4;
-        Component[] labels = new Component[n];
-        int text = 0;
-        for (int i = 0; i < n; i++) {
-            labels[i] = Component.translatable("bubie.ui.tab." + tabs[i].name().toLowerCase());
-            text += font.width(labels[i]);
-        }
-        int avail = PANEL_W - 6 - (n - 1) * gap;
-        int needed = text + n * pad * 2;
-        float scale = Math.min(1.0F, avail / (float) needed);
-        int x = PANEL_X + 3, left = avail;
-        for (int i = 0; i < n; i++) {
-            Tab t = tabs[i];
-            int w = i == n - 1 ? left : Math.max(12, Math.round((font.width(labels[i]) + pad * 2) * scale));
-            left -= w;
-            fittedButton(g, x, PANEL_Y + 4, w, 13, labels[i], tab == t, () -> tab = t, null);
-            x += w + gap;
+    private static final ItemStack AREA_ICON = new ItemStack(Items.FILLED_MAP), DJ_ICON = new ItemStack(Items.JUKEBOX);
+    private static final ItemStack CHEST_ICON = new ItemStack(Items.CHEST), PLAYER_ICON = new ItemStack(Items.PLAYER_HEAD);
+
+    /** Four pictures, named on hover: this Bubie's face for Status and the job it has for Job, so both say whose menu it is. */
+    private void drawTabs(GuiGraphics g, BubieEntity bubie) {
+        for (Tab t : Tab.values()) {
+            int x = PANEL_X + 4 + t.ordinal() * 25, y = PANEL_Y + 2;
+            var label = Component.translatable("bubie.ui.tab." + t.name().toLowerCase(java.util.Locale.ROOT));
+            button(g, x, y, 24, 18, Component.empty(), tab == t,
+                    () -> { tab = t; editing = null; choosing = false; }, label);
+            switch (t) {
+                case STATUS -> BubieUi.portrait(g, bubie.getLook().pack(), bubie.getFace().ordinal(), x + 3, y + 1);
+                case JOB -> g.renderItem(JobIcons.of(bubie.getJob()), x + 4, y + 1);
+                case AREA -> g.renderItem(AREA_ICON, x + 4, y + 1);
+                case DJ -> g.renderItem(DJ_ICON, x + 4, y + 1);
+            }
         }
     }
 
@@ -409,12 +440,223 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
      * The job: the Bubie in 3D on top, then one picture per job to pick from (hover to see it on the Bubie, the
      * tooltip says what it does), then the options that belong to the picked job.
      */
+    private JobType editing;
+    private int stepAction = -1, stepY;
+    private boolean choosing;
+    private static final int SAMPLE_Y = PANEL_Y + 38;
+
+    public boolean acceptsGhost() {
+        var bot = menu.bubie();
+        return tab == Tab.JOB && bot != null && editing == bot.getJob() && !renaming()
+                && bot.isOwnedBy(minecraft.player) && !bot.orders().bring.active();
+    }
+
+    public Rect2i ghostArea(int slot) {
+        return new Rect2i(leftPos + PANEL_X + BubieUi.PAD + slot * 20, topPos + SAMPLE_Y, 19, 19);
+    }
+
+    public boolean dropGhost(int slot, ItemStack stack) {
+        if (!acceptsGhost() || stack.isEmpty() || slot < 0 || slot >= 5) return false;
+        PacketDistributor.sendToServer(new FilterDrop(menu.containerId, menu.bubie().getId(), editing.ordinal(), slot,
+                BuiltInRegistries.ITEM.getKey(stack.getItem())));
+        selectedQuota = slot;
+        playClick();
+        return true;
+    }
+
+    private int increment() { return hasShiftDown() ? 64 : hasControlDown() ? 8 : 1; }
+
+    private void stepper(GuiGraphics g, int x, int y, int qty, int action) {
+        stepY = y;
+        stepAction = action;
+        var tip = orderLabel("step");
+        for (int direction = -1; direction <= 1; direction += 2) {
+            int sign = direction;
+            int bx = direction < 0 ? x : x + 77;
+            button(g, bx, y, 23, 15, Component.literal(direction < 0 ? "−" : "+"), false,
+                    () -> order(action, sign * increment()), tip);
+        }
+        g.fill(x + 25, y, x + 75, y + 15, theme().screenDeep());
+        BubieUi.centered(g, font, Component.literal(String.valueOf(qty)), x + 25, y, 50, 15, theme().accentLight());
+        tipArea(x + 25, y, 50, 15, tip);
+    }
+
+    @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (stepAction >= 0 && dy != 0 && x >= leftPos + PANEL_X + 4 && x < leftPos + PANEL_X + 104
+                && y >= topPos + stepY && y < topPos + stepY + 15) {
+            order(stepAction, (int) Math.signum(dy) * increment());
+            return true;
+        }
+        return super.mouseScrolled(x, y, dx, dy);
+    }
+    private int selectedQuota;
+
+    private Component orderLabel(String key, Object... args) {
+        return Component.translatable("bubie.order." + key, args);
+    }
+
+    private void order(int action, int value) {
+        if (editing != null && menu.bubie() != null)
+            PacketDistributor.sendToServer(new OrderPayload(menu.bubie().getId(), editing.ordinal(), action, value));
+    }
+
+    /**
+     * The orders of the picked job, top to bottom in the order they are decided: which items, from where to where,
+     * how many, then the one button that starts it and a line saying how it is going. Values are fields, options are
+     * check boxes, and only things that act are buttons.
+     */
+    private void drawOrders(GuiGraphics g, BubieEntity bot, int x, int y, int w) {
+        Orders orders = bot.orders();
+        var d = orders.data();
+        boolean split = orders.delivery() && Orders.split(d);
+        if (split && orders.sample(selectedQuota).isEmpty()) {
+            for (int i = 0; i < 5; i++) {
+                if (!orders.sample(i).isEmpty()) { selectedQuota = i; break; }
+            }
+        }
+        int selected = split ? selectedQuota : -1;
+        Component back = orderLabel("back");
+        int backW = Math.min(w, font.width(back) + 8);
+        button(g, x, y, backW, 13, back, false, () -> { editing = null; choosing = false; });
+        Component job = Component.translatable(bot.getJob().key());
+        if (font.width(job) <= w - backW - 4) g.drawString(font, job, x + w - font.width(job), y + 3, theme().dim(), false);
+        y += 16;
+        for (int i = 0; i < 5; i++) {
+            int slot = i, sx = x + 20 * i;
+            var stack = orders.sample(i);
+            String tag = d.getString("tag" + i);
+            var tip = Component.empty().append(tag.isEmpty() ? stack.getHoverName() : Component.literal("#" + tag))
+                    .append("\n").append(orderLabel(split ? "eachHelp" : "help"));
+            if (split && !stack.isEmpty()) tip.append("\n").append(orderLabel("quota", Orders.quota(d, slot)));
+            BubieUi.ghost(g, theme(), sx, y, stack, split && slot == selected, hover(sx, y, 19, 19), !tag.isEmpty());
+            hits.add(new Hit(sx, y, 19, 19, () -> {
+                if (split && !hasShiftDown()) selectedQuota = slot;
+                else order(Orders.TAG, slot);
+            }, stack.isEmpty() ? orderLabel("help") : tip));
+        }
+        y += 22;
+        int filter = d.getInt("filter");
+        Component exact = orderLabel("exact");
+        int exactW = Math.min(48, font.width(exact) + 12);
+        field(g, x, y, w - exactW - 3, 13, orderLabel("filter" + filter), "▾", () -> choosing = !choosing, orderLabel("help"));
+        check(g, x + w - exactW, y, exactW, 13, exact, d.getBoolean("exact"), () -> order(Orders.EXACT, 0), orderLabel("match"));
+        y += 15;
+        if (choosing) {
+            for (int i = 0; i < 3; i++) {
+                int choice = i;
+                button(g, x, y + i * 15, w, 13, orderLabel("filter" + i), filter == i, () -> {
+                    choosing = false;
+                    if (choice != d.getInt("filter")) order(Orders.SET_FILTER, choice);
+                }, orderLabel("help"));
+            }
+            return;
+        }
+        boolean allow = filter == 1;
+        if (orders.bring.supported()) {
+            drawBring(g, bot, orders.bring, x, y, w);
+            return;
+        }
+        if (!orders.delivery()) {
+            paragraph(g, orderLabel("help"), x, y + 2, theme().dim());
+            return;
+        }
+        Component source = bot.getChest() == null ? orderLabel("cargo") : pos(bot.getChest());
+        boolean missing = !d.contains("target") && !d.hasUUID("recipient");
+        Component target = missing ? Component.literal("…")
+                : d.contains("target") ? pos(BlockPos.of(d.getLong("target"))) : Component.literal(d.getString("name"));
+        // the route reads as two plain lines; the three ways to set it are the buttons under them
+        field(g, x, y, w, 13, orderLabel("from", source), "", null, null);
+        y += 14;
+        field(g, x, y, w, 13, orderLabel("to", target), "", null, null);
+        y += 15;
+        int third = (w - 4) / 3;
+        iconButton(g, x, y, third, AREA_ICON, () -> showInWorld(bot), orderLabel("pick").copy().append("\n").append(orderLabel("routeHelp")));
+        iconButton(g, x + third + 2, y, third, CHEST_ICON, () -> order(Orders.TARGET, 0), orderLabel("chest"));
+        iconButton(g, x + w - third, y, third, PLAYER_ICON, () -> order(Orders.PLAYER, 0),
+                orderLabel("player").copy().append("\n").append(orderLabel("team")));
+        y += 21;
+        field(g, x, y, w, 13, orderLabel("kind" + d.getInt("kind")), "›", () -> order(Orders.KIND, 0), orderLabel("total"));
+        y += 15;
+        if (allow) {
+            check(g, x, y, w, 11, orderLabel("each"), split, () -> order(Orders.SPLIT, 0), orderLabel("eachHelp"));
+            y += 12;
+        }
+        int qty = Orders.quota(d, selected);
+        stepper(g, x, y, qty, split ? Orders.SLOT_AMOUNT + selected : Orders.AMOUNT);
+        y += 18;
+        boolean active = d.getBoolean("active");
+        int sent = Orders.delivered(d, selected);
+        boolean stock = d.getInt("kind") == 2;
+        boolean done = !active && !stock && sent >= qty;
+        boolean empty = allow;
+        for (int i = 0; i < 5 && empty; i++) empty = orders.sample(i).isEmpty();
+        String issue = orders.duplicateQuota() ? "duplicate" : missing ? "selectTarget" : empty ? "selectItem" : null;
+        if (issue != null && !active) {
+            // nothing to press until the order is whole: say what is missing where the button will be
+            BubieUi.indicator(g, theme(), font, x, y + 3, w, orderLabel(issue), "", BubieUi.WARNING);
+            tipArea(x, y, w, 15, orderLabel(missing ? "routeHelp" : "help"));
+            return;
+        }
+        fittedButton(g, x, y, w, 15, orderLabel(active ? "pause" : done ? "again" : sent > 0 ? "resume" : "start"),
+                !active, () -> order(Orders.START, 0), orderLabel("routeHelp"));
+        y += 19;
+        boolean error = active && bot.getStatus().problem;
+        var status = error ? orderLabel("blocked") : orderLabel(done ? "complete" : active ? "running" : sent > 0 ? "paused" : "ready");
+        int color = error ? BubieUi.WARNING : done ? BubieUi.GREEN : theme().accentLight();
+        BubieUi.indicator(g, theme(), font, x, y, w, status, stock ? "" : sent + "/" + qty, color);
+        if (!stock) BubieUi.bar(g, theme(), x + 1, y + 11, w - 2, 3, (float) sent / qty, color);
+        tipArea(x, y, w, 16, active ? Component.translatable(bot.getStatus().key()) : status);
+    }
+
+    /** Bring Me: what, how many, one button, and how it is going. */
+    private void drawBring(GuiGraphics g, BubieEntity bot, BringOrder bring, int x, int y, int w) {
+        boolean active = bring.active();
+        boolean miner = bot.getJob() == JobType.MINER;
+        Component help = orderLabel("bringHelp");
+        label(g, orderLabel("bring"), x, y + 1);
+        y += 12;
+        Component name = miner ? bring.icon().getDescription() : orderLabel("logs");
+        field(g, x, y, w, 18, Component.literal("     ").append(name), "›",
+                miner && !active ? () -> order(BringOrder.RESOURCE, 0) : null, help);
+        g.renderItem(bring.icon().getDefaultInstance(), x + 2, y + 1);
+        y += 21;
+        int amount = Math.max(1, bring.amount());
+        if (!active) {
+            stepper(g, x, y, bring.amount(), BringOrder.QUANTITY);
+            y += 18;
+            fittedButton(g, x, y, w, 15, orderLabel("start"), true, () -> order(BringOrder.TOGGLE, 0), help);
+            y += 19;
+            if (bring.delivered() > 0) {
+                BubieUi.indicator(g, theme(), font, x, y, w, orderLabel("complete"), bring.delivered() + "/" + bring.amount(),
+                        bring.delivered() >= bring.amount() ? BubieUi.GREEN : theme().accentLight());
+            }
+            return;
+        }
+        boolean error = bot.getStatus().problem;
+        int color = error ? BubieUi.WARNING : theme().accentLight();
+        BubieUi.indicator(g, theme(), font, x, y, w, orderLabel(error ? "blocked" : "running"),
+                bring.delivered() + "/" + bring.amount(), color);
+        BubieUi.bar(g, theme(), x + 1, y + 11, w - 2, 3, bring.delivered() / (float) amount, color);
+        y += 18;
+        y = paragraph(g, Component.translatable(bot.getStatus().key()), x, y, theme().dim()) + 3;
+        if (!bring.returning()) {
+            fittedButton(g, x, y, w, 13, orderLabel("recall"), false, () -> order(BringOrder.RETURN, 0), help);
+            y += 15;
+        }
+        fittedButton(g, x, y, w, 13, orderLabel("cancel"), false, () -> order(BringOrder.TOGGLE, 0), help);
+    }
+
     private void drawJob(GuiGraphics g, BubieEntity bubie, int x, int y) {
         int w = PANEL_W - 8;
         dummyRows.clear();
         JobType job = bubie.getJob();
+        if (editing == job) {
+            drawOrders(g, bubie, x, y, w);
+            return;
+        }
+        editing = null;
         // the Dummy's log needs the room, so it gets no 3D stage
-        int stageH = job == JobType.DUMMY ? 0 : STAGE_H;
+        int stageH = job == JobType.DUMMY ? 0 : Orders.supported(job) ? 39 : STAGE_H;
         int nameY = y + (stageH > 0 ? stageH + 3 : 0);
         int gridY = nameY + 13;
         List<JobType> jobs = pickable();
@@ -440,16 +682,17 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
             return;
         }
         if (job == JobType.DIGGER) {
-            int half = (w - 2) / 2;
             DigFilter[] filters = DigFilter.values();
+            int cols = 2;
+            for (DigFilter f : filters) if (font.width(Component.translatable(f.key())) > (w - 2) / 2 - 12) cols = 1;
+            int cellW = cols == 2 ? (w - 2) / 2 : w;
             for (int i = 0; i < filters.length; i++) {
                 DigFilter f = filters[i];
                 boolean on = (bubie.getDigFilter() & f.bit()) != 0;
-                button(g, x + (i % 2) * (half + 2), y + (i / 2) * 15, half, 13,
-                        Component.literal(on ? "✔ " : "  ").append(Component.translatable(f.key())), on,
-                        () -> send(BubieCommandPayload.TOGGLE_FILTER, f.ordinal()));
+                check(g, x + (i % cols) * (cellW + 2), y + (i / cols) * 13, cellW, 12, Component.translatable(f.key()), on,
+                        () -> send(BubieCommandPayload.TOGGLE_FILTER, f.ordinal()), Component.translatable(job.descriptionKey()));
             }
-            y += (filters.length + 1) / 2 * 15;
+            y += (filters.length + cols - 1) / cols * 13 + 2;
         } else if (job == JobType.MINER) {
             for (MineMode m : MineMode.values()) {
                 button(g, x, y, w, 13, Component.translatable(m.key()), bubie.getMineMode() == m,
@@ -457,16 +700,23 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
                 y += 15;
             }
         } else if (job == JobType.COURIER) {
-            // Gather / Sort, side by side like the Digger's filters
-            int half = (w - 2) / 2;
+            // Preserve the original mode order.
             CourierMode[] modes = CourierMode.values();
+            int cols = 2;
+            for (CourierMode m : modes) if (font.width(Component.translatable(m.key())) > (w - 2) / 2 - 4) cols = 1;
+            int cellW = cols == 2 ? (w - 2) / 2 : w;
             for (int i = 0; i < modes.length; i++) {
                 CourierMode m = modes[i];
-                button(g, x + (i % 2) * (half + 2), y + (i / 2) * 15, half, 13, Component.translatable(m.key()),
+                fittedButton(g, x + (i % cols) * (cellW + 2), y + (i / cols) * 15, cellW, 13, Component.translatable(m.key()),
                         bubie.getCourierMode() == m, () -> send(BubieCommandPayload.SET_COURIER_MODE, m.ordinal()),
                         Component.translatable(m.tipKey()));
             }
-            y += (modes.length + 1) / 2 * 15;
+            y += (modes.length + cols - 1) / cols * 15;
+        }
+        if (Orders.supported(job) && bubie.isOwnedBy(minecraft.player)) {
+            fittedButton(g, x, y, w, 13, orderLabel(bubie.orders().bring.supported() ? "bringMenu" : bubie.orders().delivery() ? "route" : "filters"), false,
+                    () -> editing = job, orderLabel("help"));
+            y += 15;
         }
         // what the picked job does, when there is room left under its options
         helpIfFits(g, Component.translatable(job.descriptionKey()), x, y + 2);
@@ -617,28 +867,30 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         // Follow / Stay / Work always in one stable row; Work is dimmed with a hint until a job is picked.
         boolean hasJob = bubie.getJob().works();
         Mode[] modes = Mode.values();
-        int bw = (w - (modes.length - 1)) / modes.length;
+        // one row, each button as wide as its word needs; in a language where the words do not fit, one under the other
+        int[] widths = new int[modes.length];
+        int words = 0;
+        for (int i = 0; i < modes.length; i++) words += widths[i] = font.width(Component.translatable(modes[i].key())) + 5;
+        int spare = w - (modes.length - 1) - words;
+        int bx = x;
         for (int i = 0; i < modes.length; i++) {
             Mode mode = modes[i];
-            int bx = x + i * (bw + 1);
-            int mw = i == modes.length - 1 ? x + w - bx : bw;
+            int mw = spare < 0 ? w : i == modes.length - 1 ? x + w - bx : widths[i] + spare / modes.length;
+            int at = spare < 0 ? x : bx;
+            bx += mw + 1;
             if (mode == Mode.WORK && !hasJob) {
-                g.fill(bx, y, bx + mw, y + 13, theme().screenDeep());
-                g.fill(bx, y + 12, bx + mw, y + 13, theme().screenLine());
-                Component label = Component.translatable(mode.key());
-                int tw = font.width(label);
-                float scale = tw > mw - 4 ? (mw - 4) / (float) tw : 1.0F;
-                g.pose().pushPose();
-                g.pose().translate(bx + mw / 2.0F, y + (13 - 8 * scale) / 2.0F, 0.0F);
-                g.pose().scale(scale, scale, 1.0F);
-                g.drawString(font, label, -tw / 2, 0, theme().dim(), false);
-                g.pose().popPose();
-                tipArea(bx, y, mw, 13, Component.translatable("bubie.ui.no_job"));
+                // not a button yet: flat and dim, with the reason on hover
+                g.fill(at, y, at + mw, y + 13, theme().screenDeep());
+                BubieUi.centered(g, font, Component.translatable(mode.key()), at, y, mw, 13, theme().dim());
+                tipArea(at, y, mw, 13, Component.translatable("bubie.ui.no_job"));
             } else {
-                fittedButton(g, bx, y, mw, 13, Component.translatable(mode.key()),
+                fittedButton(g, at, y, mw, 13, Component.translatable(mode.key()),
                         bubie.getMode() == mode, () -> send(BubieCommandPayload.SET_MODE, mode.ordinal()),
-                        tip("mode." + mode.name().toLowerCase()));
+                        mode == Mode.FOLLOW && (bubie.getJob() == JobType.GUARD || bubie.getJob() == JobType.COLLECTOR)
+                                ? Component.translatable(bubie.getJob().descriptionKey())
+                                : tip("mode." + mode.name().toLowerCase()));
             }
+            if (spare < 0 && i < modes.length - 1) y += 14;
         }
         y += 17;
         if (!hasJob) y = paragraph(g, Component.translatable("bubie.ui.no_job"), x, y, theme().dim()) + 4;
@@ -735,6 +987,19 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (editing != null && tab == Tab.JOB && !renaming()) {
+            if (hoveredSlot != null && hoveredSlot.hasItem() && button == 0 && menu.getCarried().isEmpty() && !hasShiftDown() && acceptsGhost()) {
+                order(Orders.SAMPLE, hoveredSlot.index);
+                playClick();
+                return true;
+            }
+            int sx = (int) mx - leftPos - PANEL_X - 4, sy = (int) my - topPos - SAMPLE_Y;
+            if (button == 1 && sx >= 0 && sx < 100 && sy >= 0 && sy < 19) {
+                order(Orders.CLEAR, sx / 20);
+                playClick();
+                return true;
+            }
+        }
         // a click anywhere but on the name being typed keeps that name
         if (renaming() && !nameBox.isMouseOver(mx, my)) endRename(true);
         if (button == 0) {
