@@ -37,6 +37,9 @@ public final class UiShots {
             new Shot("delivery_paused_charcoal", 7, 2, 1, JobType.COURIER, "paused"),
             new Shot("delivery_no_target_lemon", 6, 2, 1, JobType.COURIER, "no_target"),
             new Shot("delivery_split_running_mint", 4, 2, 1, JobType.COURIER, "split"),
+            new Shot("delivery_stock_minimum_ivory", 0, 2, 1, JobType.COURIER, "stock_min"),
+            new Shot("delivery_stock_minimum_pink_x3", 1, 3, 1, JobType.COURIER, "stock_min"),
+            new Shot("delivery_stock_blue", 3, 2, 1, JobType.COURIER, "stock"),
             new Shot("bring_idle_ivory", 0, 2, 1, JobType.MINER, "idle"),
             new Shot("bring_active_blue", 3, 2, 1, JobType.MINER, "active"),
             new Shot("filters_farmer_peach", 5, 2, 1, JobType.FARMER, "filters"),
@@ -165,6 +168,12 @@ public final class UiShots {
                 d.putBoolean("split", true);
                 d.putBoolean("active", true);
                 d.putInt("kind", 2);
+            }
+            if (state.startsWith("stock")) {
+                d.putBoolean("active", true);
+                d.putInt("kind", 2);
+                d.putInt("amount", 256);
+                if (state.equals("stock_min")) d.putInt("min", 224);
             }
             all.put("COURIER", d);
         } else if (state.equals("active")) {
