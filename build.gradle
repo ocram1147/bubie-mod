@@ -35,6 +35,7 @@ legacyForge {
         // ./gradlew runGameTestServer : runs every @GameTest and exits (non-zero on failure)
         gameTestServer {
             type = "gameTestServer"
+            gameDirectory = file('run/gametest')
             systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
     }
@@ -43,6 +44,17 @@ legacyForge {
         "${project.mod_id}" {
             sourceSet(sourceSets.main)
         }
+    }
+}
+
+// On this Forge the test server reads server.properties like any server: left alone it makes a normal world and runs the
+// tests buried in it, among caves, lava and structures. Newer versions test on an empty flat world; so does this one.
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    doFirst {
+        def dir = file('run/gametest')
+        delete new File(dir, 'world')
+        dir.mkdirs()
+        new File(dir, 'server.properties').text = 'level-type=minecraft\\:flat\ngenerate-structures=false\n'
     }
 }
 
