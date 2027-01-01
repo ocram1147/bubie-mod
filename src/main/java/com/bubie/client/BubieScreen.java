@@ -12,6 +12,7 @@ import com.bubie.entity.Mode;
 import com.bubie.entity.Status;
 import com.bubie.entity.WorkArea;
 import com.bubie.compat.BlueprintCompat;
+import net.neoforged.fml.ModList;
 import com.bubie.item.ChipType;
 import com.bubie.menu.BubieMenu;
 import com.bubie.network.BubieCommandPayload;
@@ -356,12 +357,20 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
     @Nullable
     private BubieEntity stage;
 
-    /** Every job the menu offers, in its order: no job first. The Builder only where Base Blueprint is installed. */
+    /**
+     * Every job the menu offers, in its order: no job first. The Builder only where Base Blueprint is installed, the
+     * Dummy not on Bedrock (where the mod runs converted): it is of little use on a phone.
+     */
     private static List<JobType> pickable() {
         List<JobType> list = new ArrayList<>();
         JobType j = JobType.NONE;
         do {
-            if (j != JobType.BUILDER || BlueprintCompat.loaded()) list.add(j);
+            boolean offered = switch (j) {
+                case BUILDER -> BlueprintCompat.loaded();
+                case DUMMY -> !ModList.get().isLoaded("one_for_all");
+                default -> true;
+            };
+            if (offered) list.add(j);
             j = j.step(1);
         } while (j != JobType.NONE);
         return list;

@@ -538,7 +538,41 @@ public class BubieGameTests {
             helper.assertTrue(courted[0], "the pigs were fed and are courting");
         });
     }
+    /** Two animals are a pair: both are fed, one after the other, with one food each, and have a young one. */
+    @BubieTest(template = FIELD, timeoutTicks = 1200)
+    public static void rancherBreedsJustTwoCows(GameTestHelper helper) {
+        floor(helper, Blocks.GRASS_BLOCK);
+        for (int z : new int[]{6, 8}) {
+            helper.spawn(net.minecraft.world.entity.EntityTypes.COW, new BlockPos(11, 1, z)).setPersistenceRequired();
+        }
+        BubieEntity bubie = bubie(helper, new BlockPos(8, 1, 7), JobType.RANCHER, ItemStack.EMPTY,
+                new BlockPos(1, 0, 1), new BlockPos(14, 4, 14));
+        bubie.insert(new ItemStack(Items.WHEAT, 2));
+        helper.succeedWhen(() -> {
+            long young = helper.getEntities(net.minecraft.world.entity.EntityTypes.COW).stream().filter(c -> c.isBaby()).count();
+            helper.assertTrue(young == 1, "a calf, there are " + young + "; wheat left " + bubie.count(Items.WHEAT));
+            helper.assertTrue(bubie.count(Items.WHEAT) == 0, "one wheat each, left " + bubie.count(Items.WHEAT));
+        });
+    }
 
+    /** What an idle Bubie says is there for every job that can be idle, in every language. */
+    @BubieTest(template = FIELD, timeoutTicks = 20)
+    public static void everyJobHasItsIdleText(GameTestHelper helper) {
+        for (String lang : new String[]{"en_us", "pt_br", "es_es", "es_mx", "es_ar", "es_cl", "es_uy", "es_ve"}) {
+            String text;
+            try (var in = BubieGameTests.class.getResourceAsStream("/assets/bubie/lang/" + lang + ".json")) {
+                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            for (JobType job : JobType.values()) {
+                if (job == JobType.DUMMY) continue; // it is always "training"
+                String key = "bubie.status.nothing_to_do." + job.name().toLowerCase();
+                helper.assertTrue(text.contains('"' + key + '"'), lang + " has " + key);
+            }
+        }
+        helper.succeed();
+    }
 
     /** How many torches stand in a box around a spot. */
     private static int countTorches(GameTestHelper helper, BlockPos around, int r) {
