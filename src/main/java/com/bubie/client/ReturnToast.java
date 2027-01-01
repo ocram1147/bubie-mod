@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * News from a Bubie. The toast is a small piece of that Bubie's own casing: a state light on the left edge, its face,
+ * News from a Bubie. The toast is a small piece of that Bubie's own casing: a round state light, its face,
  * its name with what happened in a line or two, and the item it carried in a slot.
  *
  * <p>One toast per Bubie: while it is on screen, more news from the same Bubie rewrites it (and adds up transfers of
@@ -161,9 +161,11 @@ public final class ReturnToast implements Toast {
         Font font = toasts.getMinecraft().font;
         int w = layout.width(), h = layout.height(), middle = h / 2 - 8;
         BubieUi.casing(g, theme, 0, 0, w, h);
-        // the state light: a short lamp set into the left edge
-        g.fill(4, 6, 8, h - 6, theme.outline());
-        g.fill(5, 7, 7, h - 7, state.light);
+        // the state light: a round lamp beside the face, the same size on every toast
+        int lamp = h / 2;
+        g.fill(4, lamp - 3, 8, lamp + 3, theme.outline());
+        g.fill(3, lamp - 2, 9, lamp + 2, theme.outline());
+        g.fill(4, lamp - 2, 8, lamp + 2, state.light);
         BubieUi.portrait(g, payload.look(), state.face.ordinal(), 11, middle);
         g.drawString(font, layout.name(), ToastLayout.TEXT_X, 7, theme.ink(), false);
         g.drawString(font, layout.detail(), ToastLayout.TEXT_X, 18, theme.inkSoft(), false);

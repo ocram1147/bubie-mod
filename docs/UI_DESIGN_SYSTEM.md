@@ -66,7 +66,7 @@ words up to 208.
 
 | Region | What | Rule |
 | --- | --- | --- |
-| State light | 2 by 18 lamp in the left edge | The only place the state colour appears. Text and background never take it. |
+| State light | Round lamp, 6 by 6, level with the face. The same size on every toast | The only place the state colour appears. Text and background never take it. |
 | Portrait | The Bubie's own look | The face follows the news: happy, working, a question mark, worried, error. |
 | Words | Name, then one line of what happened | Name in `ink`, the rest in `inkSoft`. A delivery is a sentence: who delivered, how many of what, and to whom or thanks to whom. |
 | Item | Slot with the stack's own count | Native item renderer; "1.2k" past 999, "+" for mixed cargo. No number on a delivery, the words have it. No slot when there is no item. |
