@@ -167,6 +167,8 @@ public class CompanionGameTests {
         BubieGameTests.floor(h, Blocks.STONE);
         // Register in the level only. Simulating a real login triggers optional mod handshakes.
         ServerPlayer player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "EscortTest"));
+        // Mods that sync on every player tick (AppleSkin) ask the connection for its channel: give it one that goes nowhere.
+        new io.netty.channel.embedded.EmbeddedChannel(player.connection.getConnection());
         BlockPos pos = h.absolutePos(new BlockPos(5, 1, 5));
         player.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         h.getLevel().addNewPlayer(player);
