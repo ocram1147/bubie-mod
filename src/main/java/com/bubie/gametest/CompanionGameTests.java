@@ -45,6 +45,37 @@ public class CompanionGameTests {
         });
     }
 
+    /** The cargo is still in the chest: the reason is the player's full inventory, not a full chest. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 240)
+    public static void fullPlayerIsTheReasonBeforeLoading(GameTestHelper h) {
+        var player = owner(h);
+        var courier = helper(h, player, JobType.COURIER);
+        var at = new BlockPos(7, 1, 7);
+        h.setBlock(at, Blocks.CHEST);
+        net.minecraft.world.level.block.entity.ChestBlockEntity chest = h.getBlockEntity(at);
+        chest.setItem(0, new ItemStack(Items.COAL, 30));
+        courier.setChest(h.absolutePos(at));
+        courier.setCourierMode(com.bubie.entity.CourierMode.DELIVERY);
+        var route = courier.orders();
+        player.getInventory().setItem(0, new ItemStack(Items.COAL, 1));
+        route.edit(player, com.bubie.job.Orders.SAMPLE, 36);
+        route.edit(player, com.bubie.job.Orders.PLAYER, 0);
+        route.edit(player, com.bubie.job.Orders.AMOUNT, -48);
+        for (int i = 0; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
+        route.edit(player, com.bubie.job.Orders.START, 0);
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(courier.getStatus() == com.bubie.entity.Status.RECIPIENT_FULL,
+                        "Wrong reason: " + courier.getStatus()))
+                .thenExecute(() -> {
+                    h.assertTrue(chest.countItem(Items.COAL) == 30, "It took coal nobody can receive");
+                    player.getInventory().setItem(5, ItemStack.EMPTY);
+                })
+                .thenWaitUntil(() -> h.assertTrue(player.getInventory().countItem(Items.COAL) == 16, "It did not resume"))
+                .thenExecute(() -> {
+                    courier.discard();
+                    player.discard();
+                }).thenSucceed();
+    }
+
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 240)
     public static void partialOrderResumes(GameTestHelper h) {
         var player = owner(h);

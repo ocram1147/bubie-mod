@@ -581,6 +581,7 @@ public final class Orders {
             i--; // the same slot may hold more: part of the stack went to another place, or it is a deep one
         }
         if (loaded) return;
-        waitFor(full ? Status.CHEST_FULL : Status.NOTHING_TO_DO);
+        if (full && dest == null) waiting(level, d, Status.RECIPIENT_FULL, ReturnPayload.FULL);
+        else waitFor(full ? Status.CHEST_FULL : Status.NOTHING_TO_DO);
     }
 }
