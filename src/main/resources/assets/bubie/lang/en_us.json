@@ -166,6 +166,7 @@
   "bubie.status.resting": "Resting until morning.",
   "bubie.status.fleeing": "Running from a monster!",
   "bubie.status.done": "Done! The whole area is finished.",
+  "bubie.status.ore_left": "Done! Some ores need a better pickaxe.",
   "bubie.status.nothing_to_do": "Nothing to do right now. It will look again soon.",
   "bubie.status.no_area": "No work area",
   "bubie.status.no_area.help": "Shift + click a chest (or a Station) with the Clipboard, then click the Bubie: it works around it. Or mark 2 corners for an area of your own.",

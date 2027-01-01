@@ -15,7 +15,9 @@ public enum Status {
     /** A delivery to a player: they are away, their inventory is full, or they have not accepted deliveries yet. */
     NO_RECIPIENT(true), RECIPIENT_FULL(true), NEEDS_CONSENT(true),
     /** A delivery to a chest: which end of the route needs the player. The Clipboard only sets the source. */
-    NO_SOURCE(true), NO_TARGET(true), TARGET_FULL(true);
+    NO_SOURCE(true), NO_TARGET(true), TARGET_FULL(true),
+    /** Done, except for ores that need a better pickaxe than it has. */
+    ORE_LEFT(false);
 
     /** Problems the player must fix: the Bubie shows a 404 face and a balloon. */
     public final boolean problem;
@@ -26,9 +28,14 @@ public enum Status {
     /** Nothing to do right now: free for a chat with another Bubie. */
     public boolean calm() {
         return switch (this) {
-            case IDLE, FOLLOWING, STAYING, CHARGING, RESTING, DONE, NOTHING_TO_DO -> true;
+            case IDLE, FOLLOWING, STAYING, CHARGING, RESTING, DONE, ORE_LEFT, NOTHING_TO_DO -> true;
             default -> false;
         };
+    }
+
+    /** The job is finished, whether or not something had to be left behind. */
+    public boolean done() {
+        return this == DONE || this == ORE_LEFT;
     }
 
     public static Status byId(int id) {

@@ -463,7 +463,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         if (status.calm() && !old.calm()) calmSince = tickCount;
         if (old != status && status.problem) activity.add("status." + status.ordinal());
         if (old == status || level().isClientSide || tickCount - lastGestureTick < 100) return;
-        if (status == Status.DONE) playGesture(Gesture.CELEBRATE);
+        if (status.done()) playGesture(Gesture.CELEBRATE);
         else if (status.problem && !old.problem) playGesture(Gesture.SHRUG);
     }
 
@@ -674,7 +674,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
                 && getDjTrack().isNone() && !isExposedToRain() && !isWarmingHands()
                 && st != Status.CHARGING && (face == Face.IDLE || face == Face.SLEEP)
                 && (getMode() == Mode.STAY || st == Status.IDLE || st == Status.RESTING
-                || st == Status.DONE || st == Status.NOTHING_TO_DO);
+                || st.done() || st == Status.NOTHING_TO_DO);
         if (!canSaver) {
             clientIdleTicks = 0;
         } else {
@@ -804,7 +804,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
                 server.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 0.98, getZ(), 2, 0.2, 0.06, 0.2, 0.02);
             }
         } else if (getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 && !getNavigation().isInProgress()
-                && (getMode() == Mode.STAY || st == Status.IDLE || st == Status.DONE
+                && (getMode() == Mode.STAY || st == Status.IDLE || st.done()
                 || st == Status.NOTHING_TO_DO || st == Status.RESTING)) {
             BlockPos warm = findNearbyWarmth();
             if (warm != null) {
@@ -952,7 +952,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         if (tickCount % 20 != 0 || tickCount - lastGestureTick < 200 || getFace() != Face.IDLE) return;
         Status st = getStatus();
         boolean idle = st == Status.IDLE || st == Status.STAYING || st == Status.FOLLOWING || st == Status.NOTHING_TO_DO
-                || st == Status.DONE;
+                || st.done();
         if (!idle || getNavigation().isInProgress() || getDeltaMovement().horizontalDistanceSqr() > 1.0E-4) return;
         Personality p = getPersonality();
         int chance = p == Personality.ENERGETIC ? 9 : p == Personality.CURIOUS ? 10 : 13;

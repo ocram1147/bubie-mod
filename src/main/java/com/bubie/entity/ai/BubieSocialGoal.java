@@ -59,7 +59,7 @@ public class BubieSocialGoal extends Goal {
     private boolean idle() {
         if (bubie.getMode() == Mode.STAY) return true;
         Status status = bubie.getStatus();
-        return status == Status.DONE || status == Status.NOTHING_TO_DO || status == Status.RESTING;
+        return status.done() || status == Status.NOTHING_TO_DO || status == Status.RESTING;
     }
 
     /** Allowed to react to nearby mobs (idle or casually following owner, never while working/fleeing). */

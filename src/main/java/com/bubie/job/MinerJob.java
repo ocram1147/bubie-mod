@@ -53,6 +53,10 @@ public class MinerJob extends Job {
         return mode == MineMode.TUNNEL && planIndex >= plan.size() && ores.isEmpty();
     }
 
+    boolean leftOre() {
+        return !leftBehind.isEmpty();
+    }
+
     private void buildPlan() {
         TunnelPlan tunnel = TunnelPlan.of(area, bubie.getTunnelDir());
         for (BlockPos floor : tunnel.floors()) addCell(floor);

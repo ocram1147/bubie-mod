@@ -166,6 +166,7 @@
   "bubie.status.resting": "Descansando hasta el amanecer.",
   "bubie.status.fleeing": "¡Huyendo de un monstruo!",
   "bubie.status.done": "¡Listo! Toda el área está terminada.",
+  "bubie.status.ore_left": "¡Listo! Quedan minerales que piden un pico mejor.",
   "bubie.status.nothing_to_do": "Nada que hacer ahora. Volverá a mirar en un rato.",
   "bubie.status.no_area": "Sin área de trabajo",
   "bubie.status.no_area.help": "Shift + clic en un cofre (o una Estación) con el Portapapeles y luego clic en el Bubie: trabaja a su alrededor. O marca 2 esquinas para un área propia.",

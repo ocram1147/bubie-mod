@@ -166,6 +166,7 @@
   "bubie.status.resting": "Descansando até de manhã.",
   "bubie.status.fleeing": "Fugindo de um monstro!",
   "bubie.status.done": "Pronto! A área está toda feita.",
+  "bubie.status.ore_left": "Pronto! Sobrou minério que pede uma picareta melhor.",
   "bubie.status.nothing_to_do": "Nada para fazer agora. Daqui a pouco ele olha de novo.",
   "bubie.status.no_area": "Sem área de trabalho",
   "bubie.status.no_area.help": "Shift + clique num baú (ou numa Estação) com a Prancheta e clique no Bubie: ele trabalha em volta. Ou marque 2 cantos para uma área sua.",

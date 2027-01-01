@@ -408,6 +408,11 @@ public class JobRunner {
         return !chestHasTool(resolveDeposit(), state);
     }
 
+    private boolean oreLeft() {
+        if (job instanceof MinerJob miner) return miner.leftOre();
+        return tooHard.stream().anyMatch(pos -> job.isTarget(level(), pos, level().getBlockState(pos)));
+    }
+
     private boolean chestHasTool(@Nullable BlockPos chest, BlockState state) {
         IItemHandler source = chest == null ? null : handler(chest);
         return source != null && findTool(source, state) >= 0;
@@ -580,7 +585,7 @@ public class JobRunner {
                     bubie.showMood(Face.HAPPY, 60);
                     bubie.playSound(BubieSounds.CHIRP_HAPPY.get(), 0.75F, 1.0F);
                 }
-                rest(Status.DONE, 200);
+                rest(oreLeft() ? Status.ORE_LEFT : Status.DONE, 200);
             } else if (!tooHard.isEmpty()) {
                 tooHard.clear(); // looks at them again after the rest: there may be a better pickaxe by then
                 rest(Status.NO_TOOL, 100);
@@ -680,7 +685,14 @@ public class JobRunner {
     /** Scans the area a slice at a time for the job's targets; picks the nearest found one. */
     @Nullable
     public BlockPos scanNext() {
-        return scanner.next(level(), job, jobArea, bubie, this::blacklisted, tooHard::contains);
+        BlockPos next = scanner.next(level(), job, jobArea, bubie, this::blacklisted, tooHard::contains);
+        if (next != NOTHING || !job.layered()) return next;
+        // the layers are done: back to the ores it passed over, if it has the pickaxe for them by now
+        for (BlockPos pos : tooHard) {
+            BlockState state = level().getBlockState(pos);
+            if (job.isTarget(level(), pos, state) && !blacklisted(pos) && !oreTooHard(state)) return pos;
+        }
+        return NOTHING;
     }
 
     // ------------------------------------------------------------------ MOVE

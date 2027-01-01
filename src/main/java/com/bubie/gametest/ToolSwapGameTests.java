@@ -186,7 +186,7 @@ public class ToolSwapGameTests {
         helper.succeedWhen(() -> {
             if (!finished[0]) {
                 for (BlockPos ore : hard) helper.assertBlockPresent(Blocks.DIAMOND_ORE, ore);
-                helper.assertTrue(bubie.getStatus() == Status.DONE, "tunnel done, is " + bubie.getStatus());
+                helper.assertTrue(bubie.getStatus() == Status.ORE_LEFT, "tunnel done but for the ores, is " + bubie.getStatus());
                 helper.assertBlockNotPresent(Blocks.STONE, new BlockPos(12, 1, 7));
                 helper.assertBlockNotPresent(Blocks.STONE, new BlockPos(12, 2, 7));
                 finished[0] = true;
@@ -196,10 +196,11 @@ public class ToolSwapGameTests {
             for (BlockPos ore : hard) helper.assertBlockNotPresent(Blocks.DIAMOND_ORE, ore);
             int diamonds = BubieGameTests.inChest(helper, Items.DIAMOND) + bubie.count(Items.DIAMOND);
             helper.assertTrue(diamonds >= hard.length, "every ore gave its diamond, found " + diamonds);
+            helper.assertTrue(bubie.getStatus() == Status.DONE, "nothing left now, is " + bubie.getStatus());
         });
     }
 
-    /** A quarry digs on around and below such an ore instead of waiting at it for good. */
+    /** A quarry digs on around and below such an ore, says it left it, and takes it once it has the pickaxe. */
     @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 2400)
     public static void quarryLeavesOreAboveItsPickaxe(GameTestHelper helper) {
         BubieGameTests.floor(helper, Blocks.STONE);
@@ -210,12 +211,19 @@ public class ToolSwapGameTests {
         helper.setBlock(hard, Blocks.DIAMOND_ORE);
         BubieEntity bubie = BubieGameTests.bubie(helper, new BlockPos(5, 1, 7), JobType.QUARRY,
                 new ItemStack(Items.STONE_PICKAXE), new BlockPos(7, 1, 7), new BlockPos(8, 2, 8));
+        boolean[] finished = {false};
         helper.succeedWhen(() -> {
             for (int x = 7; x <= 8; x++) for (int z = 7; z <= 8; z++) for (int y = 1; y <= 2; y++) {
                 helper.assertBlockNotPresent(Blocks.STONE, new BlockPos(x, y, z));
             }
-            helper.assertBlockPresent(Blocks.DIAMOND_ORE, hard);
-            helper.assertTrue(bubie.getStatus() == Status.DONE, "quarry done, is " + bubie.getStatus());
+            if (!finished[0]) {
+                helper.assertBlockPresent(Blocks.DIAMOND_ORE, hard);
+                helper.assertTrue(bubie.getStatus() == Status.ORE_LEFT, "quarry done but for the ore, is " + bubie.getStatus());
+                finished[0] = true;
+                bubie.insert(new ItemStack(Items.DIAMOND_PICKAXE));
+            }
+            helper.assertBlockNotPresent(Blocks.DIAMOND_ORE, hard);
+            helper.assertTrue(bubie.getStatus() == Status.DONE, "nothing left now, is " + bubie.getStatus());
         });
     }
 }
