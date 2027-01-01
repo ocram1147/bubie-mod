@@ -39,7 +39,8 @@ public class GuardGameTests {
         });
     }
 
-    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 200)
+    // a batch of its own: the setting is the whole server's, and would lock the Bubies of the tests next to it
+    @GameTest(template = BubieGameTests.FIELD, batch = "programChip", timeoutTicks = 200)
     public static void advancedJobsWaitForAProgramChip(GameTestHelper helper) {
         BubieConfig.ADVANCED_JOBS_NEED_CHIP.set(true);
         try {
