@@ -135,6 +135,12 @@ const SCENES = {
         b.setJob(K.Job.GUARD);
         b.setMode(K.Mode.FOLLOW);
         const calm = dim().spawnEntity("minecraft:enderman", a.p(12.5, 0, 12.5));
+        // it may teleport off the arena and get hurt by the fall: what counts is who hit it
+        const calmId = calm.id;
+        let struck = 0;
+        const hits = world.afterEvents.entityHurt.subscribe((ev) => {
+            if (ev.hurtEntity.id === calmId && ev.damageSource.damagingEntity?.typeId === K.ENTITY.BUBIE) struck++;
+        });
         await system.waitTicks(60);
         const foes = [[23.5, 18.5], [15.5, 23.5]].map(([x, z]) => {
             const z_ = dim().spawnEntity("minecraft:zombie", a.p(x, 0, z));
@@ -145,7 +151,8 @@ const SCENES = {
         const gone = (e) => !e.isValid || (e.getComponent("minecraft:health")?.currentValue ?? 0) <= 0;
         const t = await until(() => foes.every(gone), 1500, b);
         check(t >= 0, "protect me: both zombies near its owner are dealt with", `${t} ticks, health ${b.health}, ${where(b, a)}`);
-        check(calm.isValid && calm.getComponent("minecraft:health").currentValue === 40, "protect me: the enderman was left alone");
+        world.afterEvents.entityHurt.unsubscribe(hits);
+        check(struck === 0, "protect me: the enderman was left alone", `hit ${struck} times`);
         if (calm.isValid) calm.remove();
         who.location = a.p(30.5, 0, 30.5);
         const back = await until(() => b.status === K.Status.FOLLOWING && Math.hypot(b.e.location.x - who.location.x, b.e.location.z - who.location.z) < 5, 600, b);

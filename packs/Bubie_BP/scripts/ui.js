@@ -7,7 +7,7 @@ import { CONTAINER_TYPES } from "./blocks.js";
 import { Bubie, bubies } from "./bubie.js";
 import { CARD_MODES, cardMode, code, setCards, short } from "./cards.js";
 import { cfg, configLimits, saveConfig } from "./config.js";
-import { FUEL_TANK_MAX, ITEM, Job, STATUS_KEYS } from "./const.js";
+import { FUEL_TANK_MAX, ITEM, Job, Mode, STATUS_KEYS } from "./const.js";
 import { formatDamage, streak } from "./damagelog.js";
 import { cancelErrand, startErrand, stockAround } from "./errand.js";
 import { say, showArea, startCam } from "./hud.js";
@@ -505,6 +505,12 @@ async function stationItems(player, s) {
         back: () => openStationMenu(player, s) });
 }
 
+/** Whether its owner can call a Bubie from afar: loaded, in the same dimension, switched on, and busy elsewhere. @param {Bubie} b @param {Player} player */
+function callable(b, player) {
+    return player.isValid && b.e.isValid && bubies.get(b.id) === b && b.owner === player.id && !b.d.off && !b.seq
+        && b.d.mode !== Mode.FOLLOW && b.e.dimension.id === player.dimension.id;
+}
+
 /**
  * The menu of a Station: its fuel, who lives there, and taking it away.
  * @param {Player} player @param {import("./station.js").Station} s
@@ -538,6 +544,12 @@ export async function openStationMenu(player, s, remote = false) {
     ];
     for (const [, sight] of living) {
         const b = bubies.get(sight.id);
+        // a loaded one drops what it is doing and comes; one already following needs no call
+        if (b && callable(b, player)) items.push({ text: text(tr("bubie.m.l.call"), ": " + short(b.name, 10)), icon: "bring", run: () => {
+            if (!callable(b, player)) return say(player, tr("bubie.be.too_far"));
+            b.setMode(Mode.FOLLOW);
+            say(player, text("§e" + b.name + "§r: ", tr("bubie.notice.coming")));
+        } });
         if (b && b.e.isValid && b.canCommand(player)) items.push({ text: text(tr("bubie.be.cam"), ": " + short(b.name, 10)), icon: "cam", run: () => {
             startCam(player, b);
         } });

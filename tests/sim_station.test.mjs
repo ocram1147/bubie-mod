@@ -134,6 +134,38 @@ test("the Wireless Station links to a Station and shows who lives there", async 
     assertClean("after the Wireless Station");
 });
 
+test("called from the Wireless Station, a working Bubie drops its work and comes; a stranger cannot call it", async () => {
+    const s = stationAt(dim, { x: 100, y: 64, z: 100 });
+    const call = (who) => {
+        sim.forms.length = 0;
+        sim.onForm = (_p, form) => {
+            const i = buttonOf(form, "bubie.m.l.call");
+            return i === undefined || i < 0 ? undefined : { selection: i };
+        };
+        return ui.openStationMenu(who, s, true).finally(() => { sim.onForm = null; });
+    };
+    const offered = () => JSON.stringify(sim.forms.at(-1).buttons).includes("bubie.m.l.call");
+    b.setJob(K.Job.MINER);
+    b.setMode(K.Mode.WORK);
+    const home = { ...player.location };
+    player._loc = { x: 60.5, y: 64, z: 100.5 };
+    player.isOnGround = true; // it only appears beside someone who stands somewhere
+    await sim.run(20);
+    const other = newPlayer("Other", 61.5, 64, 98.5);
+    await call(other);
+    assert.equal(offered(), false, "not theirs to call");
+    assert.equal(b.d.mode, K.Mode.WORK);
+    await call(player);
+    assert.ok(offered());
+    assert.equal(b.d.mode, K.Mode.FOLLOW);
+    await sim.run(200);
+    assert.ok(Math.hypot(b.e.location.x - 60.5, b.e.location.z - 100.5) < 6, "it came");
+    await call(player);
+    assert.equal(offered(), false, "already here");
+    player._loc = home;
+    assertClean("after the call");
+});
+
 test("touch: a tap on the Station arrives as a hit, and opens it instead of picking it up", async () => {
     const s = stationAt(dim, { x: 100, y: 64, z: 100 });
     const box = s.e._inv, before = box.count("minecraft:cobblestone");

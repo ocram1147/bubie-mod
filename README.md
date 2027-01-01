@@ -1,6 +1,6 @@
 # Bubie for Minecraft Bedrock
 
-The Bedrock Edition version of [Bubie](https://github.com/senna1147/bubie-mod) (Java mod 3.1.0): a little CRT robot
+The Bedrock Edition version of [Bubie](https://github.com/senna1147/bubie-mod) (a Java mod): a little CRT robot
 that follows you, stays, or works: Lumberjack, Digger, Quarry, Farmer, Miner, Collector, Courier, Guard, Rancher
 and Dummy. It is an add-on (a behavior pack and a resource pack) written against the stable Script API.
 
@@ -9,7 +9,7 @@ and Dummy. It is an add-on (a behavior pack and a resource pack) written against
 | Minecraft | Bedrock 1.21.130 or newer (phone, tablet, console, Windows) |
 | Script API | `@minecraft/server` 2.4.0 and `@minecraft/server-ui` 2.0.0, both stable |
 | Experiments | none: no experimental toggles, no beta APIs |
-| Languages | English, Português (BR/PT), Español (ES/MX) |
+| Languages | English, Português (BR/PT), Español (ES/MX), Français, Deutsch, Italiano, Indonesia, 日本語, Русский, 简体中文 |
 
 The scripts ask for script API versions that are a year old on purpose. Every newer game still offers them, so the
 add-on also loads on a device that has not updated for months. `tools/check_api.sh latest` confirms the scripts also
@@ -41,7 +41,7 @@ Everything is done with taps (or the use button of a controller or mouse). Nothi
 | Open a Station's storage | Tap the Station (on a touch screen the tap opens its menu: **Items**) |
 | Open a Station's menu (fuel, who lives there) | Sneak + tap the Station |
 | Take a Station away | Hit it with a pickaxe (not on a touch screen), or **Pick up the Station** in its menu |
-| Track the Bubies of a Station from afar | Tap the Station with the Wireless Station, then tap any block with it (or use it in the air) |
+| Track the Bubies of a Station from afar, or call one to you | Tap the Station with the Wireless Station, then tap any block with it (or use it in the air) |
 | World settings (operators) | `/bubie:config`, or sneak + tap > World settings |
 | Journal (the Java advancements) | `/bubie:journal`, or sneak + tap > Bubie journal |
 
@@ -55,7 +55,7 @@ Bedrock add-ons cannot do everything a Java mod can. These are the adaptations:
 
 | Java | Bedrock |
 |---|---|
-| One screen with tabs, slots and a 3D view | The game's own forms: short lists of big buttons |
+| One screen with tabs, slots and a 3D view | The same tabs, drawn over the game's own form: big buttons, made for touch. A simple menu without drawings is there too |
 | Slots for tool, chips, drive, disc and fuel | The same slots, drawn: a script cannot open a chest screen, so items move by tapping instead of dragging |
 | Solid-State Drive: 36 slots | 36 slots. A Bubie placed before 1.1 may stay at 26 until it is packed up and placed again |
 | A drive taken out carries the cargo with it | Drives only change how much it carries. Packing a Bubie up hands its cargo and tool to you |
@@ -64,14 +64,19 @@ Bedrock add-ons cannot do everything a Java mod can. These are the adaptations:
 | Falls out of the world: lost | It comes back to its owner (or onto its Station) |
 | Shift + right-click folds it up | Sneak + tap > Pack up |
 | "Edit my Bubie": a window with the Bubie on the left wearing what is tried on, and Save | The same window; the Bubie itself is the preview, put beside it by the camera (which can be switched off in the world settings) |
-| "Show in world" 3D editor | The area is outlined in the world for ten seconds. Areas are made with the Clipboard or with sliders |
+| "Show in world" 3D editor, by dragging | **Adjust in the world**: the area seen from above, with a button for each change. Or the Clipboard, or sliders |
 | Station: fuel slot and FE from cables | A fuel tank filled from its menu (or from the redstone in its storage, if you allow it). No FE |
 | Problem balloons with text | A balloon with a picture, and the text over the hotbar when you look at the Bubie |
 | Ore experience drops as orbs | It is kept by the Bubie and given to its owner when they come within 4 blocks |
 | Drops fall on the ground and are picked up | What a Bubie breaks goes straight into its cargo (no item entities: this is what keeps many Bubies cheap) |
 | Advancements | A journal, kept per player |
 | Key to highlight Bubies through walls | The tracker (Station menu or Wireless Station) lists where each one is |
+| Bring Me: a Miner or Lumberjack goes out and gathers what you ask for, up to 128 blocks away | **Bring me items**: any Bubie fetches it from the chests within 16 blocks |
+| Remote orders from the Wireless Station | **Call to me**: a loaded Bubie in your dimension drops what it is doing and comes |
 | Server config file | `/bubie:config` |
+
+Of Java 3.2.0, not here yet: the GPS map (the Wireless Station lists distance and coordinates), deliveries with filters
+and stock levels, deliveries to other players, and the activity log.
 
 Not in this version, and why:
 
