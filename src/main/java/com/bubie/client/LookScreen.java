@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * "Edit my Bubie": the My Bubie editor from bubie.gg, in the game. The Bubie on the left wears the look being tried
  * on (drag it to turn it); Save sends it to the server so every player sees it. Two tabs share the right side:
- * Appearance (casing, hoodie, light, eyes, mouth) and Outfits (the Christmas set). The whole window follows the
+ * Appearance (casing, hoodie, light, eyes, mouth) and Outfits (grouped by set). The whole window follows the
  * casing colour being tried on, in real time.
  */
 public class LookScreen extends Screen {
@@ -251,7 +251,7 @@ public class LookScreen extends Screen {
         g.drawString(font, Component.translatable("bubie.look.job_hat"), x + 19, y + 4, theme.accentLight(), false);
         Component tip = !BubieJobHatModel.hasHat(bubie.getJob()) ? Component.translatable("bubie.look.job_hat.tip_no_job")
                 : look.outfitType() != Outfit.NONE ? Component.translatable("bubie.look.job_hat.tip_outfit") : null;
-        hits.add(new Hit(x, y, w, h, () -> set(look.withShowsJobHat(!look.showsJobHat())), tip));
+        listHit(x, y, w, h, bottom, () -> set(look.withShowsJobHat(!look.showsJobHat())), tip);
         return next;
     }
 
@@ -273,8 +273,14 @@ public class LookScreen extends Screen {
         g.drawString(font, name, x + 21, y + 6, active ? theme.screenDeep() : theme.accentLight(), false);
         if (active) g.drawString(font, "✔", x + w - 12, y + 6, theme.screenDeep(), false);
         final int index = outfit.ordinal();
-        hits.add(new Hit(x, y, w, h, () -> set(look.withOutfit(index)), null));
+        listHit(x, y, w, h, bottom, () -> set(look.withOutfit(index)), null);
         return next;
+    }
+
+    /** A hit of the scrolled list, cut to the part on show: a row half hidden at the edge must not take Save's click. */
+    private void listHit(int x, int y, int w, int h, int bottom, Runnable action, Component tip) {
+        int from = Math.max(y, CONTENT_Y), to = Math.min(y + h, bottom);
+        if (to > from) hits.add(new Hit(x, from, w, to - from, action, tip));
     }
 
     /** Firmware personality picker: 4 cards showing each temperament and its effect. */
@@ -482,6 +488,11 @@ public class LookScreen extends Screen {
     /** For the screenshot director. */
     void setLook(Look next) {
         set(next);
+    }
+
+    /** For the screenshot director: how far the outfit list is scrolled. */
+    void scrollOutfits(int to) {
+        outfitScroll = to;
     }
 
     /** For the screenshot director: 0 = appearance, 1 = outfits, 2 = firmware. */

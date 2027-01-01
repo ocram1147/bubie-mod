@@ -399,6 +399,10 @@ public class BubieGameTests {
         helper.assertTrue(com.bubie.entity.Outfit.of(com.bubie.entity.OutfitSet.MAID).length == 1
                         && com.bubie.entity.Outfit.of(com.bubie.entity.OutfitSet.MAID)[0] == com.bubie.entity.Outfit.MAID,
                 "the Maid outfit is its own set");
+        helper.assertTrue(com.bubie.entity.Outfit.of(com.bubie.entity.OutfitSet.PAJAMA).length == 2
+                        && com.bubie.entity.Outfit.of(com.bubie.entity.OutfitSet.KIGURUMI).length == 5
+                        && com.bubie.entity.Outfit.of(com.bubie.entity.OutfitSet.SCIENCE).length == 1,
+                "pajamas, mob kigurumi and the scientist are listed in their sets");
         helper.succeed();
     }
 

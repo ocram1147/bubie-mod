@@ -14,7 +14,13 @@ public enum OutfitSet {
     /** Deep-space explorer gear with antenna and oxygen pack. */
     SPACE("space"),
     /** Cozy animal-inspired outfits. */
-    CUTE("cute");
+    CUTE("cute"),
+    /** Ready for bed: starry pajamas with a nightcap, and a bathrobe with a sleep mask. */
+    PAJAMA("pajama"),
+    /** Hooded onesies of Minecraft's mobs: the mob's face sits on the hood, above the Bubie's own screen. */
+    KIGURUMI("kigurumi"),
+    /** The laboratory: a white coat and safety goggles. */
+    SCIENCE("science");
 
     private final String id;
 
