@@ -101,7 +101,7 @@ public final class UiShots {
                 List.of(toast("Bubao", 5, new ItemStack(Items.OAK_LOG), 24, false, false, ReturnPayload.ON_THE_WAY, "", 18, 0),
                         toast("", 2, new ItemStack(Items.RAW_IRON), 64, true, false, plain, "", 0, 0),
                         toast("Bubao", 6, new ItemStack(Items.DIAMOND), 1, false, true, plain, "", 0, 0),
-                        toast("Bubao", 1, new ItemStack(Items.OAK_LOG), 24, false, true, ReturnPayload.RECEIVED, "senna1147", 0, 0)),
+                        toast("Bubao", 1, new ItemStack(Items.OAK_LOG), 24, false, true, ReturnPayload.RECEIVED, "ocram1147", 0, 0)),
                 List.of(toast("Bubao", 0, none, 0, false, false, ReturnPayload.FULL, "Bob", 12, 24),
                         toast("Bubao", 7, none, 0, false, false, ReturnPayload.AWAY, "Bob", 0, 16),
                         toast("Bubao", 1, none, 0, false, false, ReturnPayload.DECLINED, "Bob", 0, 16),
@@ -171,7 +171,7 @@ public final class UiShots {
         String state = shot.state();
         if (shot.job() == JobType.COURIER) {
             if (!state.equals("no_target")) {
-                d.putString("name", "senna1147");
+                d.putString("name", "ocram1147");
                 d.putUUID("recipient", mc.player.getUUID());
             }
             d.putInt("filter", 1);
