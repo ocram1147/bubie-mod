@@ -25,6 +25,7 @@ Use matching builds on the client and server (network protocol 6). Saved orders 
 - **On its way.** The player waiting for a delivery sees what is coming and about when it arrives.
 - **Clear stops.** A delivery that stops names the end of the route that needs you, what the Bubie still carries and what to do. The history tells each stop once.
 - **Work before chat.** Bubies only chat after five seconds with nothing to do. A job ends the chat at once, and in a group one pair talks at a time.
+- **Ores out of reach.** Miners and Quarries pass over ores that no pickaxe in their hand, storage or chest can harvest, instead of walking to the chest and back. They never destroy such an ore to get past it. A tunnel goes back for them once a better pickaxe is there.
 - **No lost cargo.** A Courier takes only what fits in its storage. Before, what a furnace would not take back was lost when its storage was nearly full.
 
 A Courier that was held up can arrive with more than is missing. It keeps the surplus for the next refill. Routes do not check land claims yet.

@@ -49,7 +49,8 @@ final class AreaScanner {
 
     /** Scans the area a slice at a time for the job's targets; picks the nearest found one. */
     @Nullable
-    BlockPos next(ServerLevel level, Job job, WorkArea area, BubieEntity bubie, Predicate<BlockPos> blacklisted) {
+    BlockPos next(ServerLevel level, Job job, WorkArea area, BubieEntity bubie, Predicate<BlockPos> blacklisted,
+                  Predicate<BlockPos> passedOver) {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
         Iterator<BlockPos> it = candidates.iterator();
@@ -114,6 +115,7 @@ final class AreaScanner {
             if (state.isAir()) continue;
             if (job.isProtected(pos) || !job.isTarget(level, pos, state)) continue;
             if (!job.instant() && !job.placesBlocks() && supportsBlockEntity(level, pos)) continue;
+            if (passedOver.test(pos)) continue; // as if it were not there: the layers below it go on
             foundThisPass = true;
             if (blacklisted.test(pos) || Claims.takenByOther(level, pos, bubie.getId(), job.claimRadius())) continue;
             candidates.add(pos.immutable());

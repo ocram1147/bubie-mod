@@ -14,6 +14,7 @@ import net.neoforged.neoforge.common.Tags;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -22,7 +23,8 @@ import java.util.Set;
  * TUNNEL: digs a 1×2 tunnel at the bottom of the area ({@link TunnelPlan}: the way it was drawn in the 3D view, or
  * along the long side), with side branches every 4 blocks (branch mining), takes every ore it uncovers along the way,
  * and lights the tunnel with torches it carries.
- * Which ores it can take depends on the pickaxe it holds; ores come from the c:ores tag, so modded ores count.
+ * Ores above the tier of its pickaxes are passed over, and a tunnel comes back for them if it gets a better one.
+ * Ores come from the c:ores tag, so modded ores count.
  */
 public class MinerJob extends Job {
     private static final int MAX_VEIN_QUEUE = 128;
@@ -32,6 +34,8 @@ public class MinerJob extends Job {
     private final Set<BlockPos> planned = new HashSet<>();
     private final Set<BlockPos> torchSpots = new HashSet<>();
     private final ArrayDeque<BlockPos> ores = new ArrayDeque<>();
+    /** Ores the tunnel went past because no pickaxe it had was good enough. */
+    private final Set<BlockPos> leftBehind = new LinkedHashSet<>();
     private int planIndex;
 
     public MinerJob(BubieEntity bubie, WorkArea area, MineMode mode) {
@@ -89,16 +93,27 @@ public class MinerJob extends Job {
         ServerLevel level = (ServerLevel) bubie.level();
         while (!ores.isEmpty()) {
             BlockPos ore = ores.peek();
-            if (isOre(level.getBlockState(ore)) && bubie.orders().block(level.getBlockState(ore)) && !runner.isBlacklisted(ore)) return ore;
+            BlockState state = level.getBlockState(ore);
+            if (runner.isTooHard(ore)) leftBehind.add(ore);
+            else if (isOre(state) && bubie.orders().block(state) && !runner.isBlacklisted(ore)) return ore;
             ores.poll();
         }
         while (planIndex < plan.size()) {
             BlockPos pos = plan.get(planIndex);
+            if (runner.isTooHard(pos)) {
+                leftBehind.add(pos);
+                planIndex++;
+                continue;
+            }
             if (isTarget(level, pos, level.getBlockState(pos))) {
                 return runner.isBlacklisted(pos) ? JobRunner.NOTHING : pos; // waits (e.g. for a pickaxe)
             }
             planIndex++;
             lightUp(level, pos);
+        }
+        leftBehind.removeIf(pos -> !isTarget(level, pos, level.getBlockState(pos)));
+        for (BlockPos pos : leftBehind) {
+            if (!runner.isBlacklisted(pos) && !runner.oreTooHard(level.getBlockState(pos))) return pos;
         }
         return JobRunner.NOTHING;
     }

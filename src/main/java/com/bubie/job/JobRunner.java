@@ -32,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
@@ -45,7 +46,9 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The work loop of one Bubie: SEEK a target → MOVE next to it → WORK on it (mining progress, cracks, energy) →
@@ -82,6 +85,8 @@ public class JobRunner {
     private long idleUntil;
     private boolean finishedAnnounced;
     private final Map<BlockPos, Long> blacklist = new HashMap<>();
+    /** Ores above the tier of every pickaxe it has or could fetch: passed over instead of waited at. */
+    private final Set<BlockPos> tooHard = new HashSet<>();
     /** Drops it gave up walking to, by entity id, until the game time stored: tried again later, not never. */
     private final Map<Integer, Long> skippedItems = new HashMap<>();
     /** How long a drop it could not get to is left alone (30 s). */
@@ -147,6 +152,7 @@ public class JobRunner {
         target = null;
         itemTarget = null;
         blacklist.clear();
+        tooHard.clear();
         skippedItems.clear();
         scanner.reset();
         finishedAnnounced = false;
@@ -389,6 +395,33 @@ public class JobRunner {
         return blacklisted(pos);
     }
 
+    public boolean isTooHard(BlockPos pos) {
+        return tooHard.contains(pos);
+    }
+
+    /**
+     * An ore that no pickaxe in its hand, storage or chest gets anything from. Without any working pickaxe at all it
+     * is not the ore that is too hard: then it waits for one, as for any other block.
+     */
+    boolean oreTooHard(BlockState state) {
+        if (!state.is(Tags.Blocks.ORES) || canHarvest(bubie, state) || !canHarvest(bubie, Blocks.STONE.defaultBlockState())) return false;
+        return !chestHasTool(resolveDeposit(), state);
+    }
+
+    private boolean chestHasTool(@Nullable BlockPos chest, BlockState state) {
+        IItemHandler source = chest == null ? null : handler(chest);
+        return source != null && findTool(source, state) >= 0;
+    }
+
+    /** Whether it holds or carries a working tool that gets the drops of this block. */
+    static boolean canHarvest(BubieEntity bubie, BlockState state) {
+        if (!state.requiresCorrectToolForDrops() || toolScore(bubie.getTool(), state) >= 0) return true;
+        for (int i = 0; i < bubie.getUnlockedSlots(); i++) {
+            if (toolScore(bubie.storage().getItem(i), state) >= 0) return true;
+        }
+        return false;
+    }
+
     private boolean blacklisted(BlockPos pos) {
         Long until = blacklist.get(pos);
         if (until == null) return false;
@@ -548,10 +581,18 @@ public class JobRunner {
                     bubie.playSound(BubieSounds.CHIRP_HAPPY.get(), 0.75F, 1.0F);
                 }
                 rest(Status.DONE, 200);
+            } else if (!tooHard.isEmpty()) {
+                tooHard.clear(); // looks at them again after the rest: there may be a better pickaxe by then
+                rest(Status.NO_TOOL, 100);
             } else {
                 rest(job instanceof GuardJob ? Status.ON_GUARD : Status.NOTHING_TO_DO, job instanceof GuardJob ? 10 : 100);
             }
             return;
+        }
+        if ((job instanceof MinerJob || job instanceof QuarryJob) && !bring.active() && oreTooHard(level().getBlockState(next))) {
+            tooHard.add(next.immutable());
+            scanner.removeCandidate(next);
+            return; // on to the next one, without walking there
         }
         // material first: a trip to the chest if the Bubie has none of what this spot takes
         Item needed = job.requiredItem(next);
@@ -639,7 +680,7 @@ public class JobRunner {
     /** Scans the area a slice at a time for the job's targets; picks the nearest found one. */
     @Nullable
     public BlockPos scanNext() {
-        return scanner.next(level(), job, jobArea, bubie, this::blacklisted);
+        return scanner.next(level(), job, jobArea, bubie, this::blacklisted, tooHard::contains);
     }
 
     // ------------------------------------------------------------------ MOVE
@@ -1195,7 +1236,7 @@ public class JobRunner {
     private boolean tryFetchTool(BlockState wanted, Status why) {
         if (now() - lastToolFetch < 200) return false; // just tried: don't run back and forth every block
         BlockPos pos = resolveDeposit();
-        if (pos == null) return false;
+        if (!chestHasTool(pos, wanted)) return false; // no walk for a tool that is not there
         lastToolFetch = now();
         depositPos = pos;
         toolWantedState = wanted;

@@ -178,7 +178,7 @@
   "bubie.status.chest_full": "O baú está cheio",
   "bubie.status.chest_full.help": "Esvazie o baú ou marque outro com a Prancheta.",
   "bubie.status.no_tool": "Precisa de ferramenta",
-  "bubie.status.no_tool.help": "Coloque a ferramenta certa no slot de ferramenta (picareta para pedra e minérios).",
+  "bubie.status.no_tool.help": "Coloque a ferramenta certa no slot; há minérios que pedem uma picareta melhor.",
   "bubie.status.tool_low": "Ferramenta quase quebrando",
   "bubie.status.tool_low.help": "Ele parou para não quebrar sua ferramenta. Conserte ou troque.",
   "bubie.status.no_energy": "Sem energia",

@@ -279,7 +279,7 @@ final class Access {
         double cost = next.getY() != at.getY() ? 1 + CLIMB : 1;
         for (BlockPos clear : clearFor(at, next)) {
             if (passable(level, clear)) continue;
-            if (job.isProtected(clear) || !breakable(level, clear)) return -1;
+            if (job.isProtected(clear) || !breakable(level, clear) || wastesOre(level, clear)) return -1;
             cost += BREAK;
         }
         if (down) return safeDrop(level, next) ? cost : -1;
@@ -335,7 +335,7 @@ final class Access {
     // ------------------------------------------------------------------ the changes themselves
 
     private boolean dig(ServerLevel level, BlockPos pos, Job job) {
-        if (job.isProtected(pos) || !breakable(level, pos)) return false;
+        if (job.isProtected(pos) || !breakable(level, pos) || wastesOre(level, pos)) return false;
         if (!plugAround(level, pos)) return false;
         BlockState before = level.getBlockState(pos);
         boolean wanted = job.area.contains(pos) && job.isTarget(level, pos, before);
@@ -393,6 +393,12 @@ final class Access {
         if (level.getBlockEntity(pos.above()) != null) return false;
         if (state.getBlock() instanceof LeavesBlock) return !state.getValue(LeavesBlock.PERSISTENT);
         return natural(state);
+    }
+
+    /** An ore it would only destroy, with no pickaxe that gets its drops: the way goes round it. */
+    private boolean wastesOre(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(Tags.Blocks.ORES) && !JobRunner.canHarvest(bubie, state);
     }
 
     static boolean natural(BlockState state) {

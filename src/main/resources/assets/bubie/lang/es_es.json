@@ -178,7 +178,7 @@
   "bubie.status.chest_full": "El cofre está lleno",
   "bubie.status.chest_full.help": "Vacía el cofre o marca otro con el Portapapeles.",
   "bubie.status.no_tool": "Necesita una herramienta",
-  "bubie.status.no_tool.help": "Pon la herramienta adecuada en su ranura (un pico para piedra y minerales).",
+  "bubie.status.no_tool.help": "Pon la herramienta adecuada en su ranura; algunos minerales piden un pico mejor.",
   "bubie.status.tool_low": "La herramienta está a punto de romperse",
   "bubie.status.tool_low.help": "Se detuvo para que tu herramienta no se rompa. Repárala o cámbiala.",
   "bubie.status.no_energy": "Sin energía",

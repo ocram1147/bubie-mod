@@ -178,7 +178,7 @@
   "bubie.status.chest_full": "The chest is full",
   "bubie.status.chest_full.help": "Empty the chest or mark another one with the Clipboard.",
   "bubie.status.no_tool": "Needs a tool",
-  "bubie.status.no_tool.help": "Put the right tool in the tool slot (a pickaxe for stone and ores).",
+  "bubie.status.no_tool.help": "Put the right tool in the tool slot; some ores need a better pickaxe.",
   "bubie.status.tool_low": "Tool about to break",
   "bubie.status.tool_low.help": "It stopped so your tool doesn't break. Repair or swap it.",
   "bubie.status.no_energy": "Out of energy",

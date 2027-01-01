@@ -3,7 +3,9 @@ package com.bubie.gametest;
 import com.bubie.Bubie;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.JobType;
+import com.bubie.entity.MineMode;
 import com.bubie.entity.Mode;
+import com.bubie.entity.Status;
 import com.bubie.entity.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -13,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -110,6 +113,109 @@ public class ToolSwapGameTests {
             helper.assertTrue(bubie.getTool().is(Items.IRON_PICKAXE)
                     && bubie.getTool().getDamageValue() < bubie.getTool().getMaxDamage() - 2,
                     "holding the fresh pickaxe from storage, damage=" + bubie.getTool().getDamageValue());
+        });
+    }
+
+    /** An ore above its pickaxe's tier is left alone: it mines the others, and makes no trips to the chest for it. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1200)
+    public static void minerSkipsOreAboveItsPickaxe(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        BlockPos hard = new BlockPos(7, 1, 7), easy = new BlockPos(11, 1, 11);
+        helper.setBlock(hard, Blocks.DIAMOND_ORE);
+        helper.setBlock(easy, Blocks.IRON_ORE);
+        BubieEntity bubie = BubieGameTests.bubie(helper, new BlockPos(6, 1, 7), JobType.MINER,
+                new ItemStack(Items.STONE_PICKAXE), new BlockPos(5, 1, 5), new BlockPos(12, 2, 12));
+        int[] fetching = {0};
+        helper.onEachTick(() -> {
+            if (bubie.getStatus() == Status.FETCHING) fetching[0]++;
+        });
+        helper.runAfterDelay(900, () -> {
+            helper.assertBlockNotPresent(Blocks.IRON_ORE, easy);
+            helper.assertBlockPresent(Blocks.DIAMOND_ORE, hard);
+            helper.assertTrue(BubieGameTests.inChest(helper, Items.RAW_IRON) >= 1, "raw iron in the chest");
+            helper.assertTrue(fetching[0] == 0, "went to the chest for a pickaxe that is not there, ticks=" + fetching[0]);
+            helper.succeed();
+        });
+    }
+
+    /** With nothing else to mine it says what it lacks and stays put, until a pickaxe that does it is in the chest. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 1600)
+    public static void minerWaitsStillThenFetchesTheBetterPickaxe(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        BlockPos hard = new BlockPos(11, 1, 11);
+        helper.setBlock(hard, Blocks.DIAMOND_ORE);
+        BubieEntity bubie = BubieGameTests.bubie(helper, new BlockPos(10, 1, 10), JobType.MINER,
+                new ItemStack(Items.STONE_PICKAXE), new BlockPos(9, 1, 9), new BlockPos(12, 2, 12));
+        boolean[] told = {false};
+        int[] fetching = {0};
+        helper.onEachTick(() -> {
+            if (helper.getTick() >= 600) return;
+            if (bubie.getStatus() == Status.NO_TOOL) told[0] = true;
+            if (bubie.getStatus() == Status.FETCHING) fetching[0]++;
+        });
+        helper.runAfterDelay(600, () -> {
+            helper.assertTrue(told[0], "says it needs a tool, is " + bubie.getStatus());
+            helper.assertTrue(fetching[0] == 0, "walked to the chest for nothing, ticks=" + fetching[0]);
+            ChestBlockEntity chest = helper.getBlockEntity(BubieGameTests.CHEST);
+            chest.setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
+            helper.succeedWhen(() -> {
+                helper.assertBlockNotPresent(Blocks.DIAMOND_ORE, hard);
+                helper.assertTrue(BubieGameTests.inChest(helper, Items.DIAMOND) >= 1, "the diamond is in the chest");
+            });
+        });
+    }
+
+    /**
+     * Ores above its pickaxe's tier in the way of a tunnel: it goes past them without destroying them, finishes, and
+     * comes back for them once it has the pickaxe.
+     */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 3000)
+    public static void tunnelGoesPastOreAboveItsPickaxe(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        for (int x = 3; x <= 13; x++) for (int z = 4; z <= 10; z++) for (int y = 1; y <= 4; y++) {
+            helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        }
+        helper.setBlock(new BlockPos(3, 1, 7), Blocks.AIR);
+        helper.setBlock(new BlockPos(3, 2, 7), Blocks.AIR);
+        BlockPos[] hard = {new BlockPos(6, 1, 7), new BlockPos(6, 2, 7), new BlockPos(10, 2, 7), new BlockPos(9, 3, 7)};
+        for (BlockPos ore : hard) helper.setBlock(ore, Blocks.DIAMOND_ORE);
+        BubieEntity bubie = BubieGameTests.bubie(helper, new BlockPos(2, 1, 7), JobType.MINER,
+                new ItemStack(Items.STONE_PICKAXE), new BlockPos(4, 1, 5), new BlockPos(12, 2, 9));
+        bubie.setMineMode(MineMode.TUNNEL);
+        boolean[] finished = {false};
+        helper.succeedWhen(() -> {
+            if (!finished[0]) {
+                for (BlockPos ore : hard) helper.assertBlockPresent(Blocks.DIAMOND_ORE, ore);
+                helper.assertTrue(bubie.getStatus() == Status.DONE, "tunnel done, is " + bubie.getStatus());
+                helper.assertBlockNotPresent(Blocks.STONE, new BlockPos(12, 1, 7));
+                helper.assertBlockNotPresent(Blocks.STONE, new BlockPos(12, 2, 7));
+                finished[0] = true;
+                ChestBlockEntity chest = helper.getBlockEntity(BubieGameTests.CHEST);
+                chest.setItem(20, new ItemStack(Items.DIAMOND_PICKAXE));
+            }
+            for (BlockPos ore : hard) helper.assertBlockNotPresent(Blocks.DIAMOND_ORE, ore);
+            int diamonds = BubieGameTests.inChest(helper, Items.DIAMOND) + bubie.count(Items.DIAMOND);
+            helper.assertTrue(diamonds >= hard.length, "every ore gave its diamond, found " + diamonds);
+        });
+    }
+
+    /** A quarry digs on around and below such an ore instead of waiting at it for good. */
+    @GameTest(template = BubieGameTests.FIELD, timeoutTicks = 2400)
+    public static void quarryLeavesOreAboveItsPickaxe(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        for (int x = 7; x <= 8; x++) for (int z = 7; z <= 8; z++) for (int y = 1; y <= 2; y++) {
+            helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        }
+        BlockPos hard = new BlockPos(7, 2, 7);
+        helper.setBlock(hard, Blocks.DIAMOND_ORE);
+        BubieEntity bubie = BubieGameTests.bubie(helper, new BlockPos(5, 1, 7), JobType.QUARRY,
+                new ItemStack(Items.STONE_PICKAXE), new BlockPos(7, 1, 7), new BlockPos(8, 2, 8));
+        helper.succeedWhen(() -> {
+            for (int x = 7; x <= 8; x++) for (int z = 7; z <= 8; z++) for (int y = 1; y <= 2; y++) {
+                helper.assertBlockNotPresent(Blocks.STONE, new BlockPos(x, y, z));
+            }
+            helper.assertBlockPresent(Blocks.DIAMOND_ORE, hard);
+            helper.assertTrue(bubie.getStatus() == Status.DONE, "quarry done, is " + bubie.getStatus());
         });
     }
 }
