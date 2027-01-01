@@ -131,7 +131,7 @@ await list("tracker", () => ui.openTracker(player, { dim: player.dimension.id, p
 }
 
 // the cards
-const { updateCards } = await import("../packs/Bubie_BP/scripts/cards.js");
+const { setCards, updateCards } = await import("../packs/Bubie_BP/scripts/cards.js");
 player.selectedSlotIndex = 3;
 const c = await newBubie(player, 103, 63, 100);
 b.uid = "a";
@@ -143,6 +143,7 @@ pose(K.Status.FOLLOWING, K.Face.IDLE, K.Mode.FOLLOW, K.Job.FARMER);
 b.energy = Math.round(cfg.maxEnergy * 0.69);
 c.status = K.Status.NO_TOOL;
 c.face = K.Face.ERROR;
+setCards(player, "always");
 updateCards(player, b);
 out.hud = { hud: player.title, names: player.subtitle };
 assertClean("while making the screens");

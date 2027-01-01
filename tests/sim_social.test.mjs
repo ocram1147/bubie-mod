@@ -107,14 +107,18 @@ test("the status line, a balloon over a Bubie in trouble and the area outline", 
     b.setMode(K.Mode.WORK); // no chest, no area: "No work area"
     player._loc = { x: 137.5, y: 64, z: 100.5 };
     player._rot = { x: 0, y: -90 }; // facing east, at b
+    const { setNotices } = await import("../packs/Bubie_BP/scripts/notices.js");
+    setNotices(player, false); // they use the same line; sim_errand looks at them
+    await sim.run(80); // trouble that lasts has its card
     player.actionbar = null;
     await sim.run(60);
     assert.equal(player.actionbar, null, "the cards say it all");
     assert.ok(String(player.title).startsWith("~bubiehud~"));
     const { setCards } = await import("../packs/Bubie_BP/scripts/cards.js");
-    setCards(player, false);
+    setCards(player, "never");
     await sim.run(20);
     assert.ok(player.actionbar, "a status line for who does without the cards");
+    setNotices(player, true);
     const line = JSON.stringify(player.actionbar);
     const top = player.actionbar.rawtext[0].text;
     assert.ok(line.includes("bubie.status.no_area") && line.includes(K.GLYPH.warn), line);

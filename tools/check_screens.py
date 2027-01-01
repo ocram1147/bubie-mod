@@ -525,6 +525,12 @@ def main():
                 d.picture(back, 3).convert("RGB").save(out / f"{name}_{lang[:2]}.png")
             if lang != "en_US":
                 continue
+            if name == "hud":  # the mockup has the cards at the left, where they were up to 1.2.0
+                panel = docs["hud"]["bubie_cards"]
+                d = Drawer(docs, look)
+                d.form = {"buttons": []}
+                d.draw("bubie_cards", panel, (panel["size"][0] - panel["offset"][0] - W, 0, W, H),
+                       {"#hud_title_text_string": form["hud"], "#hud_subtitle_text_string": form["names"]}, None, 0, [])
             if name in MOCKUP:
                 total, diff = compare(name, d, out)
                 print(f"{name:8} {total} dots compared with the mockup, {len(diff)} differ" + (f" (first: {diff[:4]})" if diff else ""))

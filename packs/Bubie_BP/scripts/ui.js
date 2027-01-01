@@ -5,7 +5,7 @@ import { FormCancelationReason, ModalFormData } from "@minecraft/server-ui";
 import { pet } from "./behavior.js";
 import { CONTAINER_TYPES } from "./blocks.js";
 import { Bubie, bubies } from "./bubie.js";
-import { cardsOn, code, setCards, short } from "./cards.js";
+import { CARD_MODES, cardMode, code, setCards, short } from "./cards.js";
 import { cfg, configLimits, saveConfig } from "./config.js";
 import { FUEL_TANK_MAX, ITEM, Job, STATUS_KEYS } from "./const.js";
 import { formatDamage, streak } from "./damagelog.js";
@@ -294,6 +294,9 @@ async function fuelForm(player, room) {
 }
 
 // ------------------------------------------------------------------------------------------------- more
+/** What the line of the cards says in each mode. */
+const CARDS_TEXT = { problems: "bubie.m.l.cards_problems", always: "bubie.m.l.cards_always", never: "bubie.m.l.cards_never" };
+
 /**
  * Everything the drawn screens have no place for. Opened by the Bubie's face on them, or by sneaking and tapping it.
  * @param {import("@minecraft/server").Player} player @param {import("./bubie.js").Bubie} b
@@ -326,8 +329,9 @@ export async function moreMenu(player, b) {
         if (usable(b, player)) packUp(b, player);
     } });
     if (b.d.job === Job.DUMMY) items.push({ text: tr("bubie.m.l.log"), icon: "log", run: () => dummyMenu(player, b) });
-    items.push({ text: tr("bubie.m.l.cards"), on: cardsOn(player), run: () => {
-        setCards(player, !cardsOn(player));
+    const mode = cardMode(player);
+    items.push({ text: tr(CARDS_TEXT[mode]), on: mode !== "never", run: () => {
+        setCards(player, CARD_MODES[(CARD_MODES.indexOf(mode) + 1) % CARD_MODES.length]);
         return again();
     } });
     items.push({ text: tr("bubie.m.l.notices"), on: noticesOn(player), run: () => {

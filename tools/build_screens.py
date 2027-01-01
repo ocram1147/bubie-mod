@@ -921,7 +921,8 @@ def hud_ui():
         "line_padding": pad, "bindings": [*has(MARK), {"binding_name": SUBTITLE}, view(f"({SUBTITLE} - '{NAMES}')", "#text")]}})
     return {
         "namespace": "hud",
-        "bubie_cards": {"type": "panel", "size": ["100%", "100%"], "anchor_from": "top_left", "anchor_to": "top_left", "layer": 5, "controls": parts},
+        # at the right, clear of the chat (left), the effects (the edge) and the jump button of a touch screen (below)
+        "bubie_cards": {"type": "panel", "size": [162, "100%"], "anchor_from": "top_right", "anchor_to": "top_right", "offset": [-54, 0], "layer": 5, "controls": parts},
         "root_panel": {"modifications": [{"array_name": "controls", "operation": "insert_front", "value": [{"bubie_cards@hud.bubie_cards": {}}]}]},
         # the text itself is not shown while it carries the cards; any other title is shown as always
         "hud_title_text": {"bindings": [{"binding_name": TITLE}, view(f"(({TITLE} - '{MARK}') = {TITLE})")]},

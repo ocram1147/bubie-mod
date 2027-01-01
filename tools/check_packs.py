@@ -225,7 +225,7 @@ def main():
         props = {p for f in (BP / "entities").glob("*.json") for p in data[f]["minecraft:entity"]["description"].get("properties", {})}
         dyn = {"bubie:d", "bubie:owner", "bubie:owner_name", "bubie:uid", "bubie:energy", "bubie:fuel", "bubie:buffer", "bubie:auto",
                "bubie:clip", "bubie:link", "bubie:config", "bubie:journal", "bubie:bred_at", "bubie:reg", "bubie:"}
-        if not ok and ref not in props and ref not in dyn and ref not in ("bubie:config", "bubie:journal", "bubie:menu", "bubie:cards_off", "bubie:plain"):
+        if not ok and ref not in props and ref not in dyn and ref not in ("bubie:config", "bubie:journal", "bubie:menu", "bubie:cards", "bubie:cards_off", "bubie:notices_off", "bubie:plain"):
             err(f"scripts: {ref} is not an item, block, entity, particle, property or saved value of the pack")
     # ---- the pictures the menus and the status line use
     m = re.search(r"String\.fromCharCode\(0x([0-9a-fA-F]{2})00 \+ n\)", src)

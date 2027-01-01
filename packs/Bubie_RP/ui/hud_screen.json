@@ -3,11 +3,15 @@
  "bubie_cards": {
   "type": "panel",
   "size": [
-   "100%",
+   162,
    "100%"
   ],
-  "anchor_from": "top_left",
-  "anchor_to": "top_left",
+  "anchor_from": "top_right",
+  "anchor_to": "top_right",
+  "offset": [
+   -54,
+   0
+  ],
   "layer": 5,
   "controls": [
    {

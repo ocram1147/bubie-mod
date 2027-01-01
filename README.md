@@ -45,8 +45,9 @@ Everything is done with taps (or the use button of a controller or mouse). Nothi
 | World settings (operators) | `/bubie:config`, or sneak + tap > World settings |
 | Journal (the Java advancements) | `/bubie:journal`, or sneak + tap > Bubie journal |
 
-Up to three of your Bubies nearby (two on a touch screen, where the third would lie under the stick) have a card at the top left (face, name, what it is doing, battery): the one you look
-at and the ones in trouble come first. Sneak + tap > **My Bubies on screen** turns the cards off.
+A Bubie nearby that is in trouble (no tool, no battery, chest full) gets a card at the top right: face, name, what is
+wrong, battery. It goes away once the trouble is solved. Up to three show at once, two on a touch screen. Sneak + tap >
+**Cards** chooses between only problems, always and never.
 
 ## What is different from the Java mod
 
@@ -130,7 +131,8 @@ What the tests cannot tell: how the real game moves, draws and sounds. See the c
 
 ## Checking it in the game
 
-This add-on has not been run in Minecraft yet. These are the things to look at first, most important first:
+Seen on an Android phone so far: loading, placing a Bubie, its menu, Adjust in the world, the Lumberjack and the cards.
+The rest has only been through the tests. What to look at, most important first:
 
 1. **It loads.** Both packs on, no red errors in the content log (Settings > Creator > Content Log GUI).
 2. **Placing.** Craft or take a Bubie from the creative inventory, tap the ground: it appears, boots like an old TV

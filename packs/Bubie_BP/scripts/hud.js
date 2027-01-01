@@ -412,9 +412,9 @@ export function tickHud(players) {
         const hit = safe(() => player.getEntitiesFromViewDirection({ maxDistance: 7, families: ["bubie"] }), [])[0];
         const b = hit ? bubieOf(hit.entity) : undefined;
         const mine = b && b.owner === player.id && !b.seq ? b : undefined;
-        const cards = updateCards(player, mine);
-        // the line over the hotbar says what the cards don't: the blows a Dummy is taking, or everything without cards
-        if (mine && t >= (hold.get(player.id) ?? 0) && (!cards || (mine.isDummy && mine.hits.length))) actionbar(player, hudLine(mine));
+        const told = updateCards(player, mine);
+        // the line over the hotbar says what the cards don't: the blows a Dummy is taking, or everything about one without a card
+        if (mine && t >= (hold.get(player.id) ?? 0) && (!told || (mine.isDummy && mine.hits.length))) actionbar(player, hudLine(mine));
     }
 }
 

@@ -114,7 +114,7 @@ test("notices: lasting trouble is told once, with what to do; switched off, not 
     const b = await newBubie(player, 402, 63, 400);
     const { setCards } = await import("../packs/Bubie_BP/scripts/cards.js");
     const { setNotices } = await import("../packs/Bubie_BP/scripts/notices.js");
-    setCards(player, false);
+    setCards(player, "never");
     player._rot = { x: 0, y: 90 }; // looking the other way
     b.setJob(K.Job.DIGGER);
     b.setMode(K.Mode.WORK);

@@ -364,7 +364,7 @@ test("the tap on it opens its menu, sneaking opens the rest, and the game's ches
         await sim.run(20);
     }
     sim.onForm = null;
-    cards.setCards(player, true);
+    cards.setCards(player, "problems");
     setPlain(player, false); // one of the lines turned the simple menu on
     assertClean("after sneaking");
 });
@@ -418,6 +418,7 @@ test("the cards: who is on them, and every token has a control waiting for it", 
         b.energy = (cfg.maxEnergy * e) / 100;
         for (const t of said(b)) assert.ok(waiting.includes(t), t);
     }
+    cards.setCards(player, "always");
     cards.clearCards(player);
     cards.updateCards(player, undefined);
     assert.ok(player.title.startsWith(HUD.mark));
@@ -425,11 +426,46 @@ test("the cards: who is on them, and every token has a control waiting for it", 
     assert.equal(player.subtitle.split("\n").length, 3);
     assert.ok(player.subtitle.startsWith(HUD.names) && player.subtitle.includes("Açaí do Zé"));
     // switched off: gone from the screen, and no title is sent any more
-    cards.setCards(player, false);
+    cards.setCards(player, "never");
     assert.equal(cards.updateCards(player, undefined), false);
     assert.equal(player.title, "§r");
-    cards.setCards(player, true);
+    cards.setCards(player, "problems");
     assertClean("after the cards");
+});
+
+test("the cards: only trouble that lasts, until the player asks for more", async () => {
+    const b = await fresh();
+    for (const x of (await import("../packs/Bubie_BP/scripts/bubie.js")).bubies.values()) if (x !== b) x.e.remove();
+    await sim.run(20);
+    b.setMode(K.Mode.STAY);
+    player.setDynamicProperty("bubie:cards", undefined);
+    player.setDynamicProperty("bubie:cards_off", undefined);
+    assert.equal(cards.cardMode(player), "problems", "what a new player has");
+    cards.clearCards(player);
+    const up = () => String(player.title).startsWith(HUD.mark);
+    await sim.run(100);
+    assert.equal(up(), false, "nothing to say about one that is fine");
+    b.setJob(K.Job.MINER);
+    b.setMode(K.Mode.WORK); // no chest, no area
+    await sim.run(30);
+    assert.ok(b.problem);
+    assert.equal(up(), false, "not yet: it may pass");
+    await sim.run(80);
+    assert.ok(up(), "it lasts");
+    b.setMode(K.Mode.STAY);
+    await sim.run(80);
+    assert.equal(b.problem, false);
+    assert.equal(up(), false, "solved: gone");
+    cards.setCards(player, "always");
+    await sim.run(20);
+    assert.ok(up());
+    // who had switched them off in an earlier version keeps them off
+    player.setDynamicProperty("bubie:cards", undefined);
+    player.setDynamicProperty("bubie:cards_off", true);
+    assert.equal(cards.cardMode(player), "never");
+    cards.setCards(player, "problems");
+    assert.equal(cards.cardMode(player), "problems");
+    assertClean("after the modes");
 });
 
 test("Adjust in the world: every tap moves the outline, Save keeps, anything else changes nothing", async () => {
@@ -554,7 +590,7 @@ test("the simple menu does everything the drawn screens do", async () => {
     await openBubieMenu(player, b, "status");
     sim.onForm = null;
     assert.equal(isPlain(player), true);
-    assert.equal(cards.cardsOn(player), false, "no cards either: they need the same drawing");
+    assert.equal(cards.cardMode(player), "never", "no cards either: they need the same drawing");
     const menu = (tab = "status") => () => openBubieMenu(player, b, tab);
     await walk(menu(), "bubie.m.tab.job", "bubie.job.digger", "bubie.filter.dirt", "bubie.mode.stay");
     assert.deepEqual([b.d.job, b.d.filter, b.d.mode], [K.Job.DIGGER, 15 & ~K.DigFilter.DIRT, K.Mode.STAY]);
