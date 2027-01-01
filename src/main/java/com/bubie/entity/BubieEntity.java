@@ -1316,6 +1316,11 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         return inventory.insert(stack);
     }
 
+    /** How many of this stack its open storage has room for. */
+    public int roomFor(ItemStack stack) {
+        return inventory.roomFor(stack);
+    }
+
     public boolean hasFreeSlot() {
         return inventory.hasFreeSlot();
     }

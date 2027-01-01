@@ -118,6 +118,17 @@ final class BubieInventory {
         return n;
     }
 
+    /** How many of this stack {@link #insert} would take. */
+    int roomFor(ItemStack stack) {
+        int room = 0;
+        for (int i = 0; i < bubie.getUnlockedSlots() && room < stack.getCount(); i++) {
+            ItemStack in = storage.getItem(i);
+            if (in.isEmpty()) return stack.getCount();
+            if (ItemStack.isSameItemSameComponents(in, stack)) room += Math.max(0, in.getMaxStackSize() - in.getCount());
+        }
+        return Math.min(room, stack.getCount());
+    }
+
     /** Puts a stack into the open storage slots; returns what did not fit. */
     ItemStack insert(ItemStack stack) {
         ItemStack rest = stack.copy();

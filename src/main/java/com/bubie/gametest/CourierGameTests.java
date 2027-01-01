@@ -245,4 +245,32 @@ public class CourierGameTests {
                     "both iron (" + iron + ") and gold (" + gold + ") filed into multi-frame chest; status=" + bubie.getStatus());
         });
     }
+
+    /** A furnace never takes its output back, so only what fits may leave it. */
+    @GameTest(template = BubieGameTests.FIELD)
+    public static void nearlyFullCourierLosesNothing(GameTestHelper helper) {
+        BubieGameTests.floor(helper, Blocks.STONE);
+        BlockPos store = new BlockPos(2, 1, 3), shop = new BlockPos(12, 1, 3);
+        helper.setBlock(store, Blocks.FURNACE);
+        helper.setBlock(shop, Blocks.CHEST);
+        net.minecraft.world.level.block.entity.FurnaceBlockEntity furnace = helper.getBlockEntity(store);
+        for (CourierMode mode : new CourierMode[] {CourierMode.GATHER, CourierMode.SORT}) {
+            furnace.setItem(2, new ItemStack(Items.IRON_INGOT, 64));
+            BubieEntity bot = helper.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(4, 1, 3));
+            bot.setJob(JobType.COURIER);
+            bot.setCourierMode(mode);
+            bot.setChest(helper.absolutePos(mode == CourierMode.SORT ? store : shop));
+            for (int i = 0; i < bot.getUnlockedSlots(); i++) bot.storage().setItem(i, new ItemStack(Items.DIRT, 64));
+            bot.storage().setItem(0, new ItemStack(Items.IRON_INGOT, 54));
+            var job = new com.bubie.job.CourierJob(bot, WorkArea.of(helper.absolutePos(new BlockPos(1, 1, 1)),
+                    helper.absolutePos(new BlockPos(13, 2, 5))));
+            for (int i = 0; i < 20 && mode == CourierMode.SORT; i++) job.next(bot.runner());
+            BlockPos at = helper.absolutePos(store);
+            boolean took = job.perform(helper.getLevel(), at, helper.getLevel().getBlockState(at), ItemStack.EMPTY);
+            int carried = bot.count(Items.IRON_INGOT), left = furnace.getItem(2).getCount();
+            helper.assertTrue(took && carried == 64 && left == 54, mode + ": carries " + carried + ", furnace keeps " + left);
+            bot.discard();
+        }
+        helper.succeed();
+    }
 }

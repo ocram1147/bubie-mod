@@ -146,19 +146,28 @@ public class CourierJob extends Job {
         for (int slot = 0; slot < source.getSlots(); slot++) {
             ItemStack peek = source.extractItem(slot, 64, true);
             if (!bubie.orders().matches(peek)) continue;
-            int want = Math.min(peek.getCount(), amountWanted(level, peek.getItem()));
+            int want = Math.min(bubie.roomFor(peek), amountWanted(level, peek.getItem()));
             if (want <= 0) continue;
-            ItemStack got = source.extractItem(slot, want, false);
-            if (got.isEmpty()) continue;
-            ItemStack rest = bubie.insert(got);
-            if (rest.getCount() < got.getCount()) took = true;
-            if (!rest.isEmpty()) {
-                source.insertItem(slot, rest, false); // its storage is full: put the rest back
-                break;
-            }
-            if (wanted != null) wanted.merge(got.getItem(), -got.getCount(), Integer::sum);
+            int got = take(source, slot, want);
+            if (got <= 0) continue;
+            took = true;
+            if (wanted != null) wanted.merge(peek.getItem(), -got, Integer::sum);
         }
         return took;
+    }
+
+    /**
+     * Moves items from a container into its storage; returns how many it kept. Ask only for what fits: a furnace, for
+     * one, does not take its output back. Should a container still hand over more, the rest is dropped, never lost.
+     */
+    private int take(IItemHandler source, int slot, int count) {
+        ItemStack got = source.extractItem(slot, count, false);
+        if (got.isEmpty()) return 0;
+        ItemStack rest = bubie.insert(got);
+        int kept = got.getCount() - rest.getCount();
+        if (!rest.isEmpty()) rest = source.insertItem(slot, rest, false);
+        if (!rest.isEmpty()) bubie.spawnAtLocation(rest);
+        return kept;
     }
 
     /**
@@ -449,11 +458,8 @@ public class CourierJob extends Job {
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack peek = handler.extractItem(slot, SORT_TRIP, true);
             if (!bubie.orders().matches(peek) || !hasDestination(level, peek, now)) continue;
-            ItemStack got = handler.extractItem(slot, SORT_TRIP, false);
-            if (got.isEmpty()) continue;
-            ItemStack rest = bubie.insert(got);
-            if (!rest.isEmpty()) handler.insertItem(slot, rest, false); // its storage is full: put the rest back
-            return got.getCount() > rest.getCount();
+            int want = bubie.roomFor(peek);
+            if (want > 0 && take(handler, slot, want) > 0) return true;
         }
         return false;
     }
