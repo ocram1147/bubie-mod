@@ -2,6 +2,7 @@
 // journal, on screens drawn in the same style. Only what takes sliders or typing is an ordinary form of the game.
 import { BlockVolume, ItemStack, system } from "@minecraft/server";
 import { FormCancelationReason, ModalFormData } from "@minecraft/server-ui";
+import { clampToWorld } from "./area.js";
 import { pet } from "./behavior.js";
 import { CONTAINER_TYPES } from "./blocks.js";
 import { Bubie, bubies } from "./bubie.js";
@@ -127,6 +128,7 @@ export async function offMenu(player, b) {
     await menu(player, { title: "§r" + b.name, bubie: b, body: [tr("bubie.m.help.off")], items: [
         { text: tr("bubie.m.l.power"), icon: "power", run: () => {
             if (!usable(b, player) || !b.d.off) return;
+            report(b); // one that has only just shut down still counted as on
             if (!isCreative(player) && countOn(b.owner) >= cfg.maxPerPlayer) return say(player, tr("bubie.message.limit", cfg.maxPerPlayer));
             b.startBoot();
             b.showMood(1, 60);
@@ -206,7 +208,8 @@ export function useNearestStation(player, b) {
 export function nearestContainer(b) {
     const c = blockOf(b.e.location);
     try {
-        const found = b.e.dimension.getBlocks(new BlockVolume({ x: c.x - 8, y: c.y - 4, z: c.z - 8 }, { x: c.x + 8, y: c.y + 4, z: c.z + 8 }), { includeTypes: known(CONTAINER_TYPES) }, true);
+        const box = clampToWorld({ min: { x: c.x - 8, y: c.y - 4, z: c.z - 8 }, max: { x: c.x + 8, y: c.y + 4, z: c.z + 8 } }, b.e.dimension);
+        const found = b.e.dimension.getBlocks(new BlockVolume(box.min, box.max), { includeTypes: known(CONTAINER_TYPES) }, true);
         const list = [];
         for (const p of found.getBlockLocationIterator()) list.push({ x: p.x, y: p.y, z: p.z });
         return nearest(list, c, 1)[0];
@@ -230,7 +233,8 @@ export async function radiusForm(player, b) {
 
 // ------------------------------------------------------------------------------------------------- equipment
 /**
- * Takes redstone out of a player's inventory, dust first, blocks while nine still fit. Returns the dust taken.
+ * Takes redstone out of a player's inventory, dust first, then blocks; what is over from the last one comes back as
+ * dust. Returns the dust taken.
  * @param {import("@minecraft/server").Player} player
  * @param {number} want
  */
@@ -252,7 +256,23 @@ function takeRedstone(player, want) {
             got += n * Number(worth);
         }
     }
+    for (let i = 0; i < inv.size && got < want; i++) {
+        const it = inv.getItem(i);
+        if (!it || it.typeId !== "minecraft:redstone_block") continue;
+        if (it.amount <= 1) inv.setItem(i, undefined);
+        else {
+            it.amount--;
+            inv.setItem(i, it);
+        }
+        giveDust(player, 9 - (want - got));
+        got = want;
+    }
     return got;
+}
+
+/** Gives redstone to a player, in stacks. @param {import("@minecraft/server").Player} player @param {number} dust */
+function giveDust(player, dust) {
+    for (let left = dust; left > 0; left -= 64) giveTo(player, new ItemStack("minecraft:redstone", Math.min(64, left)));
 }
 
 /** @param {import("@minecraft/server").Player} player */
@@ -531,10 +551,8 @@ export async function openStationMenu(player, s, remote = false) {
     const items = [
         { text: tr("bubie.m.l.fuel"), icon: "fuel", run: async () => {
             const dust = await fuelForm(player, FUEL_TANK_MAX - s.fuel);
-            if (dust > 0) {
-                if (s.e.isValid) addFuel(s, dust);
-                else giveTo(player, new ItemStack("minecraft:redstone", Math.min(64, dust)));
-            }
+            // meanwhile someone else may have filled it, or taken the Station away
+            giveDust(player, dust - (s.e.isValid ? addFuel(s, dust) : 0));
             return again();
         } },
         { text: tr("bubie.m.l.burn"), on: s.auto, run: () => {
@@ -617,5 +635,6 @@ export async function configForm(player) {
     cfg.tickBudgetMs = Math.round(Number(v[10]));
     cfg.lookCamera = v[11] === true;
     saveConfig();
+    for (const b of bubies.values()) b.setEnergy(b.energy); // a smaller battery holds less
     say(player, tr("bubie.be.settings.saved"));
 }

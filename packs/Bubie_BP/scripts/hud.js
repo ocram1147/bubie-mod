@@ -29,7 +29,7 @@ export function say(player, msg) {
 // ------------------------------------------------------------------------------------------------- status text
 /** Where a Bubie works, for the "nothing to do" line. @param {Bubie} b @returns {RawMessage} */
 function whereText(b) {
-    if (b.d.area) return tr("bubie.status.where.area");
+    if (b.markedArea) return tr("bubie.status.where.area");
     return tr(b.chest ? "bubie.status.where.chest" : "bubie.status.where.home", b.workRadius);
 }
 

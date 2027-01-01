@@ -95,6 +95,7 @@ export function stockAround(b) {
 
 /** @param {Bubie} b @param {string} typeId @param {number} want */
 export function startErrand(b, typeId, want) {
+    b.runner.cancelDeliver();
     b.runner.reset();
     b.rest = null;
     b.mover.stop();

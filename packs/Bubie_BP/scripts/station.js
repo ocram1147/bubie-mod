@@ -185,7 +185,9 @@ export function dismantle(s, removeBlock, dropBlock) {
     const at = { x: s.pos.x + 0.5, y: s.pos.y + 0.5, z: s.pos.z + 0.5 };
     if (removeBlock) {
         const block = blockAt(dim, s.pos);
-        if (block && block.typeId === ITEM.STATION) safe(() => block.setType("minecraft:air"));
+        // two hits in one tick: the first has it all, its core is gone only on the next
+        if (block?.typeId !== ITEM.STATION) dropBlock = false;
+        else safe(() => block.setType("minecraft:air"));
         sound(dim, "dig.stone", at, 0.8, 0.9);
         if (dropBlock) safe(() => dim.spawnItem(new ItemStack(ITEM.STATION, 1), at));
     }
@@ -200,6 +202,7 @@ export function dismantle(s, removeBlock, dropBlock) {
     }
     let dust = s.fuel;
     s.fuel = 0;
+    save(s);
     while (dust > 0) {
         const blocks = Math.min(64, Math.floor(dust / 9));
         if (blocks > 0) {

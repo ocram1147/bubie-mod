@@ -397,5 +397,5 @@ item.bubie:hard_drive=Disque dur
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=Station sans fil
 pack.description=Un petit robot cathodique qui travaille pour toi : il coupe, creuse, cultive, mine, transporte et monte la garde.
-pack.name=Bubie 3.2.0
+pack.name=Bubie 3.2.1
 tile.bubie:bubie_station.name=Station de Bubie

@@ -200,7 +200,40 @@ test("even killed outright (/kill), a Bubie is not lost: it folds into its item"
     assert.equal(drop.nameTag, "Teimoso");
     assert.equal(drop.getDynamicProperty("bubie:uid"), uid);
     assert.deepEqual(JSON.parse(drop.getDynamicProperty("bubie:d")).chips, ["range"]);
+    assert.equal(b.e.isValid, false, "and nothing of it is left standing: that would make two of it");
     assertClean("after /kill");
+});
+
+test("one hit of 40 or more: it switches off where it stands, in a new body, and no second Bubie lies beside it", async () => {
+    player._loc = { x: 838.5, y: 64, z: 798.5 };
+    const at = { x: 840.5, y: 64, z: 799.5 };
+    const items = () => sim.overworld().getEntities({ type: "minecraft:item", location: at, maxDistance: 8 }).filter((e) => e._item.typeId === "bubie:bubie").length;
+    const here = () => [...bubies.values()].filter((b) => Math.abs(b.e.location.x - at.x) < 8 && Math.abs(b.e.location.z - at.z) < 8);
+    const zombie = sim.overworld().spawnEntity("minecraft:zombie", { x: 843.5, y: 64, z: 799.5 });
+    const first = await newBubie(player, 840, 63, 799);
+    first.rename("Duro");
+    first.d.chips = ["range"];
+    first.energy = 777;
+    first.e.applyDamage(45, { cause: "entityAttack", damagingEntity: zombie });
+    await sim.run(40);
+    assert.equal(here().length, 1, "one of it");
+    const b = here()[0];
+    assert.equal(first.e.isValid, false, "the body the game called dead is gone");
+    assert.deepEqual([b.uid, b.owner, b.name, b.d.off, b.d.chips, Math.round(b.energy)], [first.uid, player.id, "Duro", true, ["range"], 777]);
+    assert.equal(items(), 0);
+    b.startBoot();
+    await sim.run(40);
+    assert.ok(!b.d.off && b.health === 20, "a tap brings it back");
+    b.setJob(K.Job.DUMMY);
+    b.setMode(K.Mode.WORK);
+    await sim.run(10);
+    b.e.applyDamage(60, { cause: "entityAttack", damagingEntity: player });
+    await sim.run(40);
+    assert.equal(here().length, 1);
+    const dummy = here()[0];
+    assert.ok(!dummy.d.off && dummy.health === 20 && dummy.hits.length === 1, "a Dummy shrugs it off, and keeps count");
+    assert.equal(items(), 0);
+    assertClean("after enormous hits");
 });
 
 test("a Bubie that falls out of the world comes back to its owner, on or off", async () => {

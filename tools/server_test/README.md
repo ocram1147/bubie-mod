@@ -12,6 +12,9 @@ on each side. `again.sh` repeats the whole thing, for what only fails now and th
 
 ## Results
 
+3.2.1 on Bedrock Dedicated Server 1.26.71.1 (2027-01-01): all 52 checks, the scenes split over two servers, 20 Bubies
+at 50 ms a tick. The pit scene could not load its ground in time the first time and passed when played again.
+
 3.2.0 on Bedrock Dedicated Server 1.26.71.1 (2027-01-01): 49 of 49 checks, 20 Bubies at 50 ms a tick.
 
 1.1.7 on Bedrock Dedicated Server 1.26.71.1 (2026-12-25), three servers side by side: 40 of 40 checks on each. All jobs,

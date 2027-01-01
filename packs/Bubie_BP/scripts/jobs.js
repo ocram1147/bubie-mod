@@ -8,7 +8,7 @@ import {
     isSand, isSapling, isStoneGround, isUnbreakable, saplingFor, C, classOf,
 } from "./blocks.js";
 import { takenByOther } from "./claims.js";
-import { CourierMode, DigFilter, ENTITY, Face, ITEM, Job, MineMode, Status } from "./const.js";
+import { CourierMode, DigFilter, ENTITY, Face, Job, MineMode, Status } from "./const.js";
 import { breakBlock, containerAt, holdsType, isEmptyContainer, isWorn, roomFor, takeSlots, wearTool } from "./inv.js";
 import { Scanner, logTypes, oreTypes } from "./scan.js";
 import { blockAt, centerOf, distSq, key, now, safe, sameBlock, sound, DIRS4, DIRS6 } from "./util.js";
@@ -90,8 +90,12 @@ export class JobBase {
         const tile = scanner.i;
         if (list.length === 0 || t - scanner.cacheAt > 200) {
             // nothing remembered (or it is old news): one native block search over the next piece of the area
-            const found = scanner.scanTile(this.dim, filter, here, count);
+            const found = scanner.scanTile(this.dim, filter, here, count, accept);
             if (found === null) return null;
+            if (scanner.unloaded) {
+                scanner.cache = [];
+                return NOTHING; // it asks again once its chunks may be there
+            }
             list = scanner.cache = found;
             scanner.cacheAt = t;
             fresh = true;
@@ -114,7 +118,7 @@ export class JobBase {
                 best = target;
             }
         }
-        if (any) scanner.sawAny = true;
+        if (any && !best) scanner.sawAny = true; // something is left that it cannot take right now
         if (best) {
             scanner.emptyRun = 0;
             if (fresh) scanner.i = tile; // more where that came from: look at the same piece again next time
@@ -167,6 +171,7 @@ export class LumberJob extends JobBase {
     /** @param {Block} block */
     isTarget(block) {
         if (!isLog(block.typeId)) return false;
+        if (this.felling?.base === key(block.location)) return true; // half of it is down: what is left has no leaves
         const below = block.below();
         if (!below || isLog(below.typeId)) return false;
         if (!isDirt(below.typeId) && !isStoneGround(below.typeId) && !isSand(below.typeId)) return false;
@@ -229,7 +234,8 @@ export class LumberJob extends JobBase {
             }
         }
         if (!leaves) return null;
-        logs.sort((a, b) => b.y - a.y);
+        // its base goes last: the Bubie comes back to it for as long as some of the tree stands
+        logs.sort((a, b) => b.y - a.y || Number(sameBlock(a, base)) - Number(sameBlock(b, base)));
         return logs;
     }
 
@@ -754,11 +760,12 @@ export class GuardJob extends JobBase {
         const centre = { x: (a.min.x + a.max.x + 1) / 2, y: (a.min.y + a.max.y + 1) / 2, z: (a.min.z + a.max.z + 1) / 2 };
         const radius = Math.hypot(sizeX(a), sizeY(a), sizeZ(a)) / 2 + GUARD_MARGIN + 1;
         const found = safe(() => this.dim.getEntities({ families: ["monster"], excludeTypes: ["minecraft:creeper"], location: centre, maxDistance: radius }), []) ?? [];
-        const here = this.b.e.location;
+        const here = this.b.e.location, skipped = this.b.runner.skippedItems, t = now();
         let best, bestD = Infinity;
         for (const e of found) {
             if (!this.isEnemy(e)) continue;
             const d = distSq(e.location, here);
+            if (d > 9 && (skipped.get(e.id) ?? 0) > t) continue; // out of its reach a moment ago
             if (d < bestD) {
                 bestD = d;
                 best = e;
@@ -805,9 +812,15 @@ export class RancherJob extends JobBase {
     /** @param {import("@minecraft/server").Block} block */
     isTarget(block) { return !!this.pending && sameBlock(this.pending.pos, block.location); }
 
-    /** @param {import("./runner.js").Runner} _runner */
-    next(_runner) {
+    /** @param {import("./runner.js").Runner} runner */
+    next(runner) {
         const t = now();
+        if (this.pending && runner.blacklisted(this.pending.pos)) {
+            // there is no way to that one: the others should not wait for it
+            this.failed.set(this.pending.id, t + FAIL_COOLDOWN);
+            this.pending = null;
+            this.scannedAt = -100;
+        }
         if (!this.pending && t - this.scannedAt < 20) return null; // waiting to look again
         if (t - this.scannedAt >= 20) {
             this.scannedAt = t;
@@ -992,7 +1005,7 @@ export class CourierJob extends JobBase {
             this.listed = [];
             this.scanner.restart();
         }
-        const found = this.scanner.scanTile(this.dim, { includeTypes: [...CONTAINER_TYPES, ITEM.STATION] }, this.b.e.location, 64);
+        const found = this.scanner.scanTile(this.dim, { includeTypes: CONTAINER_TYPES }, this.b.e.location, 64);
         if (found === null) return false;
         for (const p of found) if (!this.isOwn(p)) this.listed.push(p);
         if (this.scanner.i !== 0) return false; // more tiles

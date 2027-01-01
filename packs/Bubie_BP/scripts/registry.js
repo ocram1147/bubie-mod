@@ -13,6 +13,7 @@ import { now } from "./util.js";
 const PREFIX = "bubie:reg:";
 /** @type {Map<string, Map<string, Sighting>>} */
 const byOwner = new Map();
+let allRead = false;
 /** @type {Set<string>} */
 const dirty = new Set();
 let flushAt = 0;
@@ -30,6 +31,13 @@ function of(owner) {
     }
     byOwner.set(owner, m);
     return m;
+}
+
+/** Reads what the world knows of every owner, also those not seen since it was opened. */
+function readAll() {
+    if (allRead) return;
+    allRead = true;
+    for (const id of world.getDynamicPropertyIds()) if (id.startsWith(PREFIX)) of(id.slice(PREFIX.length));
 }
 
 /** A Bubie tells the registry where it is and what it is doing. @param {import("./bubie.js").Bubie} b */
@@ -81,6 +89,7 @@ export function sightingsOf(owner) {
 export function allLivingAt(dimId, pos) {
     /** @type {[string, Sighting][]} */
     const out = [];
+    readAll();
     for (const m of byOwner.values()) {
         for (const [uid, s] of m) if (s.h && s.hd === dimId && s.h[0] === pos.x && s.h[1] === pos.y && s.h[2] === pos.z) out.push([uid, s]);
     }

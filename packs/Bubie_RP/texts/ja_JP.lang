@@ -397,5 +397,5 @@ item.bubie:hard_drive=HDD
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=ワイヤレスステーション
 pack.description=あなたのために働く小さなブラウン管ロボット。伐採、採掘、農業、運搬、警備をこなします。
-pack.name=Bubie 3.2.0
+pack.name=Bubie 3.2.1
 tile.bubie:bubie_station.name=Bubieステーション

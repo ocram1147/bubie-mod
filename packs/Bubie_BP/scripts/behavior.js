@@ -419,7 +419,10 @@ export function rescueFromVoid(b) {
     const target = to;
     b.mover.stop();
     b.runner.reset();
-    safe(() => e.teleport(target.at, { dimension: target.dim }));
+    const spot = blockAt(target.dim, target.at);
+    // its Station may have something on top by now: then beside it
+    const beside = !!home && target.at.y === home.y + 1 && target.dim === dim && !!spot && classOf(spot) !== C.PASS && b.teleportNear(home);
+    if (!beside) safe(() => e.teleport(target.at, { dimension: target.dim }));
     safe(() => e.clearVelocity());
     b.heal(HEALTH);
     sound(target.dim, "mob.endermen.portal", target.at, 0.3, 1.6);

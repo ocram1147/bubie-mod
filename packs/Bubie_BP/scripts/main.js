@@ -1,9 +1,9 @@
 // Bubie for Minecraft Bedrock: the entry point. It wires the game's events to the Bubies and runs the one tick loop
 // they all share (each Bubie thinks every 4 ticks and looks after itself once a second, on its own turn, so many of
 // them together never land on the same tick).
-import { ButtonState, CommandPermissionLevel, CustomCommandStatus, InputButton, InputMode, system, world } from "@minecraft/server";
+import { ButtonState, CommandPermissionLevel, CustomCommandStatus, EntityDamageCause, InputButton, InputMode, system, world } from "@minecraft/server";
 import { onHurt, ownerCrouched, rescueFromVoid, setRaining, slow, startle, think } from "./behavior.js";
-import { adopt, bubies } from "./bubie.js";
+import { adopt, bubies, newBody } from "./bubie.js";
 import { release, sweepClaims } from "./claims.js";
 import { loadConfig } from "./config.js";
 import { ENTITY, HEALTH, HEALTH_RESERVE, ITEM } from "./const.js";
@@ -262,6 +262,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
             return;
         }
         onHurt(b, attacker);
+        if (ev.damageSource.cause === EntityDamageCause.selfDestruct) return; // /kill: entityDie answers it
         // it never dies: with its own 20 gone (the reserve untouched or not) it powers down where it stands
         if (health && health.currentValue <= HEALTH_RESERVE + 0.01) b.shutDown();
     } catch (err) {
@@ -294,10 +295,20 @@ world.afterEvents.entityDie.subscribe((ev) => {
     if (!e || e.typeId !== ENTITY.BUBIE) return;
     const b = bubies.get(e.id);
     if (!b) return;
+    // One hit of 40 or more: the game calls it dead and drops its cargo, yet the floor under its health keeps it
+    // standing. It goes on in a new body, switched off by now (a Dummy shrugs it off); an item as well would make two.
+    const health = safe(() => e.getComponent("minecraft:health")?.currentValue) ?? 0;
+    if (e.isValid && health > 0 && ev.damageSource.cause !== EntityDamageCause.selfDestruct) {
+        try {
+            report(newBody(b));
+        } catch (err) {
+            complain("new body", err);
+        }
+        return;
+    }
     bubies.delete(e.id);
-    // A Bubie switches itself off with a whole reserve of health left, and switched off nothing hurts it, so this
-    // should only happen to /kill. Even then it is not lost: it folds into its item where it stood (its cargo
-    // drops beside it, as any mob's does).
+    // Left is /kill, or a game without that floor. Even then it is not lost: it folds into its item where it stood
+    // (its cargo drops beside it, as any mob's does).
     try {
         const at = e.location;
         e.dimension.spawnItem(makeBubieItem(b), at);
@@ -307,6 +318,7 @@ world.afterEvents.entityDie.subscribe((ev) => {
     }
     safe(() => forget(b.owner, b.uid));
     safe(() => release(e.dimension.id, b.id));
+    safe(() => e.isValid && health > 0 && e.remove()); // /kill leaves it standing as well
 });
 
 // ------------------------------------------------------------------------------------------------- the world

@@ -3,9 +3,10 @@
 import { EquipmentSlot, ItemStack } from "@minecraft/server";
 import { areaAround, areaFromArr, largestSide } from "./area.js";
 import { SMELTS } from "./blocks.js";
+import { release } from "./claims.js";
 import { cfg } from "./config.js";
 import {
-    ADVANCED_JOBS, CHIP_SLOTS, DRIVE_SLOTS, Face, FACE_PARTS, FUEL_TANK_MAX, Gesture, HEALTH, HEALTH_RESERVE, Job, JOB_HAT, Mode,
+    ADVANCED_JOBS, CHIP_SLOTS, DRIVE_SLOTS, ENTITY, Face, FACE_PARTS, FUEL_TANK_MAX, Gesture, HEALTH, HEALTH_RESERVE, Job, JOB_HAT, Mode,
     PERSONALITIES,
     Screen, Status, STATUS_PROBLEM, discSound, discTicks,
 } from "./const.js";
@@ -25,6 +26,8 @@ export function defaultData() {
         /** @type {number[] | null} */ chest: null,
         /** @type {number[] | null} */ home: null,
         homeDim: "",
+        /** The dimensions of the area and the chest: the same numbers elsewhere are another place. */
+        areaDim: "", chestDim: "",
         /** @type {string[]} */ chips: [],
         drive: "hdd", disc: "", djVol: 70, fuel: 0, fuelFromCargo: false, off: false,
         /** Experience from the ores it mined, handed to its owner when they come by. */
@@ -54,6 +57,8 @@ export class Bubie {
         this.energy = 0;
         this.energySaved = 0;
         this.energyDebt = 0;
+        /** The look and Firmware to go back to while others are tried on: these are what is saved. */
+        /** @type {{look: ReturnType<typeof defaultData>["look"], fw: number} | null} */ this.trying = null;
         this.load();
 
         this.status = Status.IDLE;
@@ -131,6 +136,9 @@ export class Bubie {
                 this.d = defaultData();
             }
         }
+        // from before 3.2.1, when these were not written down
+        if (this.d.area && !this.d.areaDim) this.d.areaDim = e.dimension.id;
+        if (this.d.chest && !this.d.chestDim) this.d.chestDim = e.dimension.id;
         this.owner = String(e.getDynamicProperty(P_OWNER) ?? "");
         this.ownerName = String(e.getDynamicProperty(P_OWNER_NAME) ?? "");
         this.uid = String(e.getDynamicProperty(P_UID) ?? "");
@@ -145,7 +153,7 @@ export class Bubie {
 
     save() {
         if (!this.e.isValid) return;
-        this.e.setDynamicProperty(P_DATA, JSON.stringify(this.d));
+        this.e.setDynamicProperty(P_DATA, JSON.stringify(this.trying ? { ...this.d, ...this.trying } : this.d));
     }
 
     saveEnergy() {
@@ -212,6 +220,7 @@ export class Bubie {
 
     /** Work mode needs a job: a Bubie with no job only follows or stays. @param {number} mode */
     setMode(mode) {
+        this.runner.cancelDeliver();
         if (mode === this.d.mode || (mode === Mode.WORK && this.d.job === Job.NONE)) return;
         this.d.mode = mode;
         this.errand = null;
@@ -251,19 +260,20 @@ export class Bubie {
     }
 
     get markedArea() {
-        return areaFromArr(this.d.area);
+        return this.isHere(this.d.areaDim) ? areaFromArr(this.d.area) : null;
     }
 
     /** A new area forgets the tunnel's direction. @param {number[] | null} arr */
     setArea(arr) {
         this.d.area = arr;
+        this.d.areaDim = arr ? this.e.dimension.id : "";
         this.d.tunnelDir = -1;
         this.runner.reset();
         this.save();
     }
 
     get chest() {
-        return fromArr(this.d.chest);
+        return this.isHere(this.d.chestDim) ? fromArr(this.d.chest) : null;
     }
 
     get home() {
@@ -273,6 +283,7 @@ export class Bubie {
     /** @param {number[] | null} arr */
     setChest(arr) {
         this.d.chest = arr;
+        this.d.chestDim = arr ? this.e.dimension.id : "";
         this.runner.reset();
         this.save();
     }
@@ -285,7 +296,12 @@ export class Bubie {
     }
 
     get homeHere() {
-        return !!this.d.home && (!this.d.homeDim || this.d.homeDim === this.e.dimension.id);
+        return !!this.d.home && this.isHere(this.d.homeDim);
+    }
+
+    /** Whether a dimension written down is the one it is in. @param {string} dimId */
+    isHere(dimId) {
+        return !dimId || dimId === this.e.dimension.id;
     }
 
     /** Where it works without a marked area: its chest, or else its Station. */
@@ -354,7 +370,7 @@ export class Bubie {
     }
 
     get energyFraction() {
-        return this.maxEnergy <= 0 ? 0 : this.energy / this.maxEnergy;
+        return this.maxEnergy <= 0 ? 0 : Math.min(1, this.energy / this.maxEnergy);
     }
 
     get hasEnergy() {
@@ -386,7 +402,7 @@ export class Bubie {
         if (this.d.fuelFromCargo && this.d.fuel < 8) this.refuelFromCargo();
         if (this.d.fuel <= 0) return;
         const room = this.maxEnergy - this.energy;
-        if (room < cfg.redstoneEnergy) return;
+        if (room < Math.min(cfg.redstoneEnergy, this.maxEnergy)) return; // one dust may be worth more than all of it
         this.d.fuel--;
         this.setEnergy(this.energy + cfg.redstoneEnergy);
         this.save();
@@ -567,11 +583,15 @@ export class Bubie {
 
     /** What a raw ore turns into with a Smelting Chip (for extra energy). @param {ItemStack} stack */
     processed(stack) {
-        if (this.chipCount("smelting") === 0) return stack;
-        const out = SMELTS[stack.typeId];
-        if (!out) return stack;
-        this.spendEnergy(100 * stack.amount);
-        return new ItemStack(out, stack.amount);
+        const out = this.smelted(stack);
+        if (out !== stack) this.spendEnergy(100 * stack.amount);
+        return out;
+    }
+
+    /** The same, not paid for yet. @param {ItemStack} stack */
+    smelted(stack) {
+        const out = this.chipCount("smelting") > 0 ? SMELTS[stack.typeId] : undefined;
+        return out ? new ItemStack(out, stack.amount) : stack;
     }
 
     /**
@@ -583,11 +603,17 @@ export class Bubie {
             const stack = item.getComponent("minecraft:item")?.itemStack;
             if (!stack) return false;
             const before = stack.amount;
-            const rest = this.insert(this.processed(stack));
-            if (rest && rest.amount >= before) return false;
+            const out = this.smelted(stack);
+            const left = this.insert(out)?.amount ?? 0;
+            if (left >= before) return false;
+            if (out !== stack) this.spendEnergy(100 * (before - left)); // only for what there was room for
             const at = item.location;
             item.remove();
-            if (rest) this.e.dimension.spawnItem(rest, at);
+            if (left > 0) {
+                const rest = stack.clone();
+                rest.amount = left;
+                this.e.dimension.spawnItem(rest, at);
+            }
             return true;
         } catch {
             return false;
@@ -790,6 +816,7 @@ export class Bubie {
         if (this.d.off || (this.seq && this.seq.kind === "shutdown")) return;
         this.errand = null;
         this.escort = null;
+        this.runner.cancelDeliver();
         this.mover.stop();
         this.runner.reset();
         this.stopDj();
@@ -924,6 +951,36 @@ export function adopt(entity) {
         b.syncState();
     }
     return b;
+}
+
+/**
+ * The same Bubie in a new entity. One the game called dead while the floor under its health kept it there is never
+ * right again until the world is reopened: players see it frozen, and nothing hurts it.
+ * @param {Bubie} b @returns {Bubie}
+ */
+export function newBody(b) {
+    const old = b.e;
+    const e = safe(() => old.dimension.spawnEntity(ENTITY.BUBIE, old.location));
+    if (!e) return b;
+    b.stopDj();
+    b.mover.stop();
+    b.runner.reset();
+    safe(() => release(old.dimension.id, b.id));
+    const { wide: _, ...kept } = b.d; // where its old container kept the tool
+    e.setDynamicProperty(P_DATA, JSON.stringify(kept));
+    e.setDynamicProperty(P_OWNER, b.owner);
+    e.setDynamicProperty(P_OWNER_NAME, b.ownerName);
+    e.setDynamicProperty(P_UID, b.uid);
+    e.setDynamicProperty(P_ENERGY, b.energy);
+    e.nameTag = old.nameTag;
+    safe(() => e.setRotation(old.getRotation()));
+    bubies.delete(b.id);
+    bubies.delete(e.id); // met as it spawned, before it had any of this
+    safe(() => old.remove());
+    const n = adopt(e);
+    n.hits = b.hits;
+    if (n.d.off) n.seq = { kind: "shutdown", t: 0 };
+    return n;
 }
 
 /** @param {import("@minecraft/server").Entity | undefined} entity @returns {Bubie | undefined} */

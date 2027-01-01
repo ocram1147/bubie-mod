@@ -1,5 +1,6 @@
 // Work areas: boxes of blocks, both corners inclusive (entity/WorkArea.java).
-import { Job } from "./const.js";
+import { CONTAINER_TYPES } from "./blocks.js";
+import { ITEM, Job } from "./const.js";
 import { blockAt } from "./util.js";
 
 /** @typedef {{min: {x: number, y: number, z: number}, max: {x: number, y: number, z: number}}} Area */
@@ -88,6 +89,7 @@ export function facingOf(dim, pos) {
  * @param {import("@minecraft/server").Vector3} c
  * @param {number} r
  * @param {number} job
+ * @returns {Area | null} null when a pit has no chest or Station to be in front of (taken away, or not loaded)
  */
 export function areaAround(dim, c, r, job) {
     switch (job) {
@@ -107,6 +109,9 @@ export function areaAround(dim, c, r, job) {
  * @param {number} up
  */
 function pitInFront(dim, c, r, down, up) {
+    // without it there is no telling which side is the front: the other one may be someone's house
+    const base = blockAt(dim, c)?.typeId;
+    if (!base || (base !== ITEM.STATION && !CONTAINER_TYPES.includes(base))) return null;
     const f = facingOf(dim, c);
     const side = { x: -f.z, z: f.x }; // clockwise of the front
     const near = { x: c.x + f.x * 2 - side.x * r, y: c.y - down, z: c.z + f.z * 2 - side.z * r };

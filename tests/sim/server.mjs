@@ -604,9 +604,27 @@ export class Entity {
     }
     kill() {
         mutating("Entity.kill");
-        this._gone();
-        fire(world.afterEvents.entityDie, { deadEntity: this, damageSource: { cause: "none" } });
+        this._lose(this._maxHealth, { cause: "selfDestruct", damagingEntity: undefined });
         return true;
+    }
+    /**
+     * Takes the health and, when it was all of it, dies. Seen on a 1.26.71 server: an entity whose health has a floor
+     * is called dead as well and drops what it carries, and yet it stays where it is, with the floor's health.
+     */
+    _lose(amount, damageSource) {
+        const fatal = amount >= this._health;
+        const floor = sim.ignoreMinHealth ? 0 : this._minHealth;
+        this._health = Math.max(floor, this._health - amount);
+        fire(world.afterEvents.entityHurt, { hurtEntity: this, damage: amount, damageSource });
+        if (!fatal || !this.isValid) return;
+        for (let i = 0; this._inv && i < this._inv.size; i++) {
+            const stack = this._inv.getItem(i);
+            if (!stack) continue;
+            this._inv.setItem(i);
+            this.dimension.spawnItem(stack, this._loc);
+        }
+        if (floor <= 0) this._gone();
+        fire(world.afterEvents.entityDie, { deadEntity: this, damageSource });
     }
     _gone() {
         this.isValid = false;
@@ -638,12 +656,7 @@ export class Entity {
         const attacker = options?.damagingEntity;
         const sensorCause = { entityAttack: "entity_attack", fall: "fall", fire: "fire", lava: "lava" }[cause] ?? cause;
         if (this._immune(sensorCause, attacker)) return false;
-        this._health = Math.max(sim.ignoreMinHealth ? 0 : this._minHealth, this._health - amount);
-        fire(world.afterEvents.entityHurt, { hurtEntity: this, damage: amount, damageSource: { cause, damagingEntity: attacker } });
-        if (this._health <= 0 && this.isValid) {
-            this._gone();
-            fire(world.afterEvents.entityDie, { deadEntity: this, damageSource: { cause, damagingEntity: attacker } });
-        }
+        this._lose(amount, { cause, damagingEntity: attacker });
         return true;
     }
     getEntitiesFromViewDirection(options) {
@@ -1027,6 +1040,10 @@ export const world = strict({
         for (const d of Object.values(dims)) for (const e of d._entities) if (e.id === id && e.isValid) return e;
         return undefined;
     },
+    getDynamicPropertyIds() {
+        notEarly("world.getDynamicPropertyIds");
+        return [...worldProps.keys()];
+    },
     getDynamicProperty(k) {
         notEarly("world.getDynamicProperty");
         return worldProps.get(k);
@@ -1204,4 +1221,5 @@ Object.assign(sim, {
     world,
 });
 
+export const EntityDamageCause = Object.freeze({ selfDestruct: "selfDestruct" });
 export const InputMode = Object.freeze({ Gamepad: "Gamepad", KeyboardAndMouse: "KeyboardAndMouse", MotionController: "MotionController", Touch: "Touch" });

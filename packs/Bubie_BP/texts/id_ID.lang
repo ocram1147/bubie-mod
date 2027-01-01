@@ -397,5 +397,5 @@ item.bubie:hard_drive=Hard Disk
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=Stasiun Nirkabel
 pack.description=Robot TV tabung kecil yang bekerja untukmu: menebang, menggali, bertani, menambang, mengangkut, dan berjaga.
-pack.name=Bubie 3.2.0
+pack.name=Bubie 3.2.1
 tile.bubie:bubie_station.name=Stasiun Bubie

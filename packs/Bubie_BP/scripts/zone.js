@@ -135,6 +135,7 @@ export function changeZone(player, z, hit) {
         else a.min.y = a.max.y - is + 1;
     }
     z.until = now() + TICKS;
+    zones.set(player.id, z); // after a long pause it had run out, with its buttons still on the screen
     aim(player, z);
     return fits;
 }

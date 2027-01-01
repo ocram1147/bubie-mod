@@ -132,7 +132,9 @@ export function placeBubie(player, block, face) {
             b.uid = data.uid;
             entity.setDynamicProperty("bubie:uid", data.uid);
         }
-        b.applyData({ ...data.d, off: false });
+        // not where its old container kept the tool: this one is new
+        const { wide: _, ...kept } = data.d;
+        b.applyData({ ...kept, off: false });
         b.energy = Math.max(0, Math.min(b.maxEnergy, data.energy));
     } else {
         b.setEnergy(12000); // a new Bubie comes with two redstone's worth

@@ -51,6 +51,8 @@ export class Runner {
         this.toolVersion = -1;
         this.moveFails = 0;
         this.wayFails = 0;
+        /** When it last hit the monster it is after (or set out for it). */
+        this.hitAt = 0;
         this.swingAt = 0;
         this.lookedAt = 0;
     }
@@ -239,6 +241,14 @@ export class Runner {
         this.b.setStatus(Status.DEPOSITING);
     }
 
+    /** Something else was asked of it. */
+    cancelDeliver() {
+        if (!this.delivering) return;
+        this.delivering = false;
+        this.depositPos = null;
+        this.b.mover.stop();
+    }
+
     /** @param {number} dt */
     deliverStep(dt) {
         const b = this.b;
@@ -284,6 +294,7 @@ export class Runner {
             const enemy = job.findEnemy();
             if (enemy) {
                 this.enemy = enemy;
+                b.mover.stop();
                 b.setStatus(Status.GUARDING);
                 this.setState(S.MOVE);
                 return;
@@ -358,7 +369,6 @@ export class Runner {
         this.itemTarget = null;
         this.progress = 0;
         this.fluidsChecked = false;
-        this.moveFails = 0;
         b.setStatus(Status.WORKING);
         this.setState(S.MOVE);
     }
@@ -403,7 +413,11 @@ export class Runner {
         const enemy = this.enemy;
         if (!enemy) return false;
         const job = this.job;
-        if (!enemy.isValid || !(job instanceof GuardJob) || !job.isEnemy(enemy) || this.stateTicks > 600) {
+        if (this.stateTicks <= dt) this.hitAt = now();
+        // walled in, or in a cave below: the others should not wait for it
+        const lost = b.mover.state === Move.FAILED || now() - this.hitAt > 200;
+        if (lost && enemy.isValid) this.skippedItems.set(enemy.id, now() + 300);
+        if (lost || !enemy.isValid || !(job instanceof GuardJob) || !job.isEnemy(enemy) || this.stateTicks > 600) {
             this.enemy = null;
             b.mover.stop();
             b.working = false;
@@ -435,6 +449,7 @@ export class Runner {
                     b.refreshHand();
                 }
                 b.spendEnergy(5);
+                this.hitAt = now();
                 this.attackCooldown = 12;
             }
         } else {
@@ -488,6 +503,7 @@ export class Runner {
         }
         b.setStatus(Status.WORKING);
         if (b.canReach(target)) {
+            this.moveFails = 0;
             mover.stop();
             const job = /** @type {import("./jobs.js").JobBase} */ (this.job);
             this.effort = Math.max(1, job.effort(target));

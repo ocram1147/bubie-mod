@@ -149,7 +149,12 @@ const SCENES = {
             return z_;
         });
         const gone = (e) => !e.isValid || (e.getComponent("minecraft:health")?.currentValue ?? 0) <= 0;
-        const t = await until(() => foes.every(gone), 1500, b);
+        // with no player to go after, a zombie may stroll out of what a Guard watches (10 blocks): back in with it
+        const stray = (e) => !gone(e) && Math.hypot(e.location.x - who.location.x, e.location.z - who.location.z) > 9;
+        const t = await until(() => {
+            for (const e of foes) if (stray(e)) e.teleport(a.p(20.5, 0, 20.5));
+            return foes.every(gone);
+        }, 1500, b);
         check(t >= 0, "protect me: both zombies near its owner are dealt with", `${t} ticks, health ${b.health}, ${where(b, a)}`);
         world.afterEvents.entityHurt.unsubscribe(hits);
         check(struck === 0, "protect me: the enderman was left alone", `hit ${struck} times`);
@@ -369,6 +374,20 @@ const SCENES = {
             return { [s.typeId]: s.amount };
         }));
         check(drops["bubie:bubie"] === 1 && drops["minecraft:diamond"] === 7, "/kill: it drops as its item, with what it carried", show(drops));
+        const left = (x, z) => dim().getEntities({ type: "bubie:bubie", location: a.p(x, 0, z), maxDistance: 2 }).length;
+        check(!c.e.isValid && left(20, 20) === 0, "/kill: nothing of it is left standing");
+        const h = a.bubie(26, 26, { give: [["diamond", 7]] });
+        h.e.applyDamage(1000, { cause: "entityAttack", damagingEntity: z });
+        await system.waitTicks(60);
+        const items = dim().getEntities({ type: "minecraft:item", location: a.p(26, 0, 26), maxDistance: 3 }).map((e) => e.getComponent("minecraft:item").itemStack.typeId);
+        const n = [...bubies.values()].find((o) => o.uid === h.uid);
+        check(left(26, 26) === 1 && !!n && n.d.off && !items.includes("bubie:bubie"), "one enormous hit: switched off, and still only one of it", `${left(26, 26)} here, ${items}`);
+        if (!n) return;
+        n.startBoot();
+        await system.waitTicks(40);
+        n.e.applyDamage(5, { cause: "entityAttack", damagingEntity: z });
+        await system.waitTicks(5);
+        check(!n.d.off && n.health < 20, "and it is its old self once switched on", `off ${n.d.off}, health ${n.health}`);
     },
     async station(a) {
         a.set(16, 0, 16, "bubie:bubie_station");

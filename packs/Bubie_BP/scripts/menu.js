@@ -490,12 +490,12 @@ async function editLook(player, b) {
     /** @param {Partial<typeof DEFAULT_LOOK>} look */
     const wear = (look) => {
         b.d.look = { ...b.d.look, ...look };
-        b.save();
         b.syncLook();
     };
     let page = "look", saved = false;
     /** @type {string | null} */
     let hit = null;
+    b.trying = before;
     try {
         while (usable(b, player) && !b.d.off) {
             startStage(player, b);
@@ -510,12 +510,14 @@ async function editLook(player, b) {
         }
     } finally {
         stopStage(player);
+        b.trying = null;
         if (!saved && b.e.isValid && bubies.get(b.id) === b) {
             b.d.fw = before.fw;
             wear(before.look);
         }
     }
     if (saved) {
+        b.save();
         b.showMood(Face.HAPPY, 40);
         b.voice("bubie.chirp_happy", 0.6);
         report(b);
@@ -534,7 +536,6 @@ function lookTap(player, b, hit, wear) {
         wear({ [step[1]]: (was + (step[2] === "next" ? 1 : n - 1)) % n });
     } else if (/^fw\d$/.test(hit)) {
         b.d.fw = Number(hit[2]);
-        b.save();
         b.voice("bubie.chirp_idle", 0.6);
     } else if (hit === "hat") wear(look.outfit === 0 ? { hideHat: !look.hideHat } : { hatOver: !look.hatOver });
     else if (hit === "random") wear({ shell: rnd(SHELLS.length), cloth: rnd(CLOTHS.length), glow: rnd(GLOWS.length), eyes: rnd(EYES.length), mouth: rnd(MOUTHS.length) });

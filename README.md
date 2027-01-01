@@ -60,7 +60,7 @@ Bedrock add-ons cannot do everything a Java mod can. These are the adaptations:
 | Solid-State Drive: 36 slots | 36 slots. A Bubie placed before 1.1 may stay at 26 until it is packed up and placed again |
 | A drive taken out carries the cargo with it | Drives only change how much it carries. Packing a Bubie up hands its cargo and tool to you |
 | The lid of its chest moves when it uses it | Only the sound: a script cannot open a chest |
-| At 0 health it drops as an item | It switches off where it stands, safe from everything, cargo inside. Tap it to switch it back on |
+| At 0 health it drops as an item | It switches off where it stands, safe from everything, cargo inside. Tap it to switch it back on. (One single hit of 40 or more spills the cargo on the floor) |
 | Falls out of the world: lost | It comes back to its owner (or onto its Station) |
 | Shift + right-click folds it up | Sneak + tap > Pack up |
 | "Edit my Bubie": a window with the Bubie on the left wearing what is tried on, and Save | The same window; the Bubie itself is the preview, put beside it by the camera (which can be switched off in the world settings) |

@@ -4,9 +4,11 @@ import { BlockTypes, BlockVolume } from "@minecraft/server";
 import { clampToWorld } from "./area.js";
 import { isLog, isOre } from "./blocks.js";
 import { takeScanToken } from "./sched.js";
-import { distSq } from "./util.js";
+import { blockAt, distSq } from "./util.js";
 
 const TILE = 32;
+/** How many matches beyond the nearest are tried in one go. */
+const LOOKS = 128;
 
 /** @type {string[] | null} */ let logs = null;
 /** @type {string[] | null} */ let ores = null;
@@ -69,6 +71,10 @@ export class Scanner {
         this.emptyRun = 0;
         this.sawAny = false;
         this.finished = false;
+        /** How many of a tile's matches were looked at and turned down, when they are too many for one go. */
+        this.skip = 0;
+        /** Whether the last tile asked for is not loaded: it is not known to be empty. */
+        this.unloaded = false;
         /** The targets of the last look, used up before the area is looked at again. */
         /** @type {import("@minecraft/server").Vector3[]} */ this.cache = [];
         this.cacheAt = 0;
@@ -84,6 +90,7 @@ export class Scanner {
         this.emptyRun = 0;
         this.sawAny = false;
         this.finished = false;
+        this.skip = 0;
         this.cache = [];
     }
 
@@ -93,17 +100,26 @@ export class Scanner {
      * @param {import("@minecraft/server").Dimension} dim
      * @param {import("@minecraft/server").BlockFilter} filter
      * @param {import("@minecraft/server").Vector3} near @param {number} count
+     * @param {(pos: import("@minecraft/server").Vector3) => unknown} [accept] when it turns down all of the nearest,
+     * the ones further away are looked at too
      * @returns {import("@minecraft/server").Vector3[] | null}
      */
-    scanTile(dim, filter, near, count) {
+    scanTile(dim, filter, near, count, accept) {
         if (!takeScanToken()) return null;
-        const t = this.tiles[this.i];
+        this.unloaded = false;
+        const t = this.tiles[this.i], tile = this.i;
         this.i = (this.i + 1) % this.tiles.length;
         const box = clampToWorld({
             min: { x: t.x0, y: this.layered ? this.layer : t.y0, z: t.z0 },
             max: { x: t.x1, y: this.layered ? this.layer : t.y1, z: t.z1 },
         }, dim);
         if (box.min.y > box.max.y) return [];
+        // a job that goes down layer by layer never comes back to one it took for empty
+        if (this.layered && !loaded(dim, box)) {
+            this.i = tile;
+            this.unloaded = true;
+            return [];
+        }
         /** @type {import("@minecraft/server").Vector3[]} */
         const out = [];
         const look = { ...filter };
@@ -116,7 +132,23 @@ export class Scanner {
         } catch {
             return [];
         }
-        return nearest(out, near, count);
+        const close = nearest(out, near, count);
+        if (!accept || out.length <= count || close.some(accept)) {
+            this.skip = 0;
+            return close;
+        }
+        const far = nearest(out, near, out.length), from = Math.max(count, this.skip);
+        const to = this.layered ? far.length : Math.min(far.length, from + LOOKS);
+        /** @type {import("@minecraft/server").Vector3[]} */
+        const kept = [];
+        for (let i = from; i < to && kept.length < count; i++) if (accept(far[i])) kept.push(far[i]);
+        if (kept.length || to >= far.length) {
+            this.skip = 0;
+            return kept;
+        }
+        this.skip = to; // the rest of this tile next time
+        this.i = tile;
+        return null;
     }
 
     /**
@@ -147,6 +179,18 @@ export class Scanner {
     }
 }
 
+
+/** Whether every chunk a box touches is loaded. @param {import("@minecraft/server").Dimension} dim @param {import("./area.js").Area} box */
+function loaded(dim, { min, max }) {
+    for (let x = min.x; ; x = Math.min(x + 16, max.x)) {
+        for (let z = min.z; ; z = Math.min(z + 16, max.z)) {
+            if (!blockAt(dim, { x, y: min.y, z })) return false;
+            if (z >= max.z) break;
+        }
+        if (x >= max.x) break;
+    }
+    return true;
+}
 
 /**
  * The `count` positions nearest to a point, nearest first.
