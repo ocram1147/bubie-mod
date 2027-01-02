@@ -56,7 +56,7 @@ public class WardrobeGameTests {
                 worn.add(Look.load(stack.get(DataComponents.CUSTOM_DATA).copyTag().getCompound("Bubie").getCompound("Look")).outfitType());
             }
         }
-        h.assertTrue(count < chests / 10, "too common in " + table + ": " + count + " in " + chests);
+        h.assertTrue(count == 0 || Math.abs(count - chests / 2) < chests / 10, "about half the chests of " + table + ": " + count + " in " + chests);
         return worn;
     }
 

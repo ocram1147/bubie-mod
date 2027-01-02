@@ -2,7 +2,7 @@
   "type": "bubie:abandoned_bubie",
   "conditions": [],
   "outfit": "diver",
-  "chance": 0.05,
+  "chance": 0.5,
   "tables": [
     "minecraft:chests/underwater_ruin_small",
     "minecraft:chests/underwater_ruin_big"

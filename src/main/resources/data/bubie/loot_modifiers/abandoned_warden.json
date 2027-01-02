@@ -2,7 +2,7 @@
   "type": "bubie:abandoned_bubie",
   "conditions": [],
   "outfit": "warden",
-  "chance": 0.015,
+  "chance": 0.5,
   "tables": [
     "minecraft:chests/ancient_city",
     "minecraft:chests/ancient_city_ice_box"
