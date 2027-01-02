@@ -4,7 +4,7 @@ Bubie is a small CRT robot in a hoodie that lives in your base and does the bori
 
 ![Seven Bubies dressed up in Edit my Bubie](https://media.forgecdn.net/attachments/2376/574/bubie_lineup-png.png)
 
-Available for Minecraft 26.3 and 1.21.1 (NeoForge or Fabric) and 1.20.1 (Forge or Fabric).
+Available for Minecraft 26.3 and 1.21.1 (NeoForge or Fabric) and 1.20.1 (Forge or Fabric). New features come to 1.21.1 NeoForge.
 
 ## Getting started
 
@@ -93,9 +93,12 @@ For a full modpack built around Bubie, see [Bubie Pack](https://www.curseforge.c
 
 | Minecraft | Loaders | Support |
 |---|---|---|
-| 1.21.1 | NeoForge, Fabric | Main version: gets everything first |
-| 1.20.1 | Forge, Fabric | Big updates (3.2, 4.0) and serious fixes |
-| 26.3 | NeoForge, Fabric | Big updates (3.2, 4.0) and serious fixes |
+| 1.21.1 | NeoForge | Active: all new features |
+| 1.21.1 | Fabric | Serious fixes only |
+| 1.20.1 | Forge, Fabric | Serious fixes only |
+| 26.3 | NeoForge, Fabric | Serious fixes only |
+
+Serious fixes are crashes, lost items and corrupted saves. Those versions stay available for download.
 
 The Builder job needs Base Blueprint, which has no Fabric version, so it is not in the Fabric builds.
 

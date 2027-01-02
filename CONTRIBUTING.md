@@ -13,22 +13,19 @@ mudanças grandes, abra uma issue antes para combinar o caminho.
 | `fabric-26.3` | 26.3 | Fabric | 25 |
 | `fabric-1.20.1` | 1.20.1 | Fabric | 17 |
 
-No máximo três versões do Minecraft ao mesmo tempo: 1.21.1 e 1.20.1 fixas, mais uma vaga para a mais nova (hoje 26.3).
-Para entrar uma, sai uma.
+Só a `main` (1.21.1 NeoForge) está ativa: todo desenvolvimento acontece nela, e os PRs vão contra ela. As outras cinco estão
+congeladas: os downloads continuam no ar e elas só recebem correção de crash, perda de itens ou save corrompido.
 
-Antes de qualquer versão sair, `tools/test-all.sh` compila e testa as seis branches de uma vez e junta os jars em
-`build/test-all/jars`. Se uma falhar, nada sai.
-
-Todo desenvolvimento começa na `main`. As outras branches recebem a `main` só em versões `X.Y.0` (ou num hotfix de crash
-que também as afete), numa rodada única de port e testes. Abra o PR contra a `main`.
+Antes de qualquer versão sair, `tools/test-all.sh` compila e testa a `main` e deixa o jar em `build/test-all/jars`. Se
+falhar, nada sai. Para corrigir uma branch congelada, passe o nome dela: `tools/test-all.sh forge-1.20.1`. `all` testa as seis.
 
 ## Regras do código
 - **Nenhuma dependência obrigatória.** O Bubie roda em Minecraft vanilla. Jade, Base Blueprint, FTB Teams, FTB Chunks e
   cabos de FE são integrações opcionais, carregadas só se o mod estiver presente.
 - **IA:** `GoalSelector` com a máquina de estados do `JobRunner`. Não migrar para `Brain`/`Behavior`.
 - **Desempenho:** `PerfGameTests` precisa ficar abaixo de 150 µs por Bubie por tick.
-- **Traduções:** toda chave nova entra nos 8 arquivos de `src/main/resources/assets/bubie/lang/` (`en_us`, `pt_br`,
-  `es_es`, `es_mx`, `es_ar`, `es_cl`, `es_uy`, `es_ve`).
+- **Traduções:** toda chave nova entra nos 11 arquivos de `src/main/resources/assets/bubie/lang/` (`en_us`, `pt_br`,
+  `es_es`, `es_mx`, `es_ar`, `es_cl`, `es_uy`, `es_ve`, `zh_cn`, `ru_ru`, `ja_jp`).
 - **Testes:** comportamento novo vem com GameTest em `src/main/java/com/bubie/gametest/`.
 
 ## Antes de abrir o PR

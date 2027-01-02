@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds the jar and runs every GameTest of each supported version, one after the other, and collects the jars.
+# Builds the jar and runs every GameTest of the active version, or of the ones given, and collects the jars.
 #
-#   tools/test-all.sh                         all six branches, as they are on GitHub
+#   tools/test-all.sh                         main, the active one, as it is on GitHub
+#   tools/test-all.sh all                     all six branches (five are frozen: serious fixes only)
 #   tools/test-all.sh main fabric-1.21.1      only these
 #   REF_PREFIX= tools/test-all.sh main        the local branch instead of origin/main (committed changes only)
 #
@@ -14,7 +15,8 @@ WORK=$ROOT/build/test-all
 JARS=$WORK/jars
 PREFIX=${REF_PREFIX-origin/}
 ALL=(main fabric-1.21.1 forge-1.20.1 fabric-1.20.1 mc-26.3 fabric-26.3)
-[ $# -gt 0 ] && BRANCHES=("$@") || BRANCHES=("${ALL[@]}")
+BRANCHES=("${@:-main}")
+[ "${BRANCHES[0]}" = all ] && BRANCHES=("${ALL[@]}")
 
 find_jdk() { # major version
     local var="JAVA$1_HOME" dir
