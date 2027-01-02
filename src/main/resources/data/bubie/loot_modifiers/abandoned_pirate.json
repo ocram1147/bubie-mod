@@ -2,7 +2,7 @@
   "type": "bubie:abandoned_bubie",
   "conditions": [],
   "outfit": "pirate",
-  "chance": 0.5,
+  "chance": 0.15,
   "tables": [
     "minecraft:chests/shipwreck_map",
     "minecraft:chests/shipwreck_supply",

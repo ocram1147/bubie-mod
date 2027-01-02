@@ -2,7 +2,7 @@
   "type": "bubie:abandoned_bubie",
   "conditions": [],
   "outfit": "mummy",
-  "chance": 0.5,
+  "chance": 0.1,
   "tables": [
     "minecraft:chests/desert_pyramid",
     "betterdeserttemples:chests/tomb",

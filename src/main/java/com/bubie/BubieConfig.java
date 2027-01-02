@@ -61,7 +61,7 @@ public final class BubieConfig {
                         "(half a heart, never when the owner is hurt or fighting). 0: never.")
                 .defineInRange("rebelSlapChance", 1, 0, 100);
         ABANDONED_BUBIE_RATE = b.comment("How often abandoned Bubies in an outfit to be found turn up in chests, in percent of the normal rate",
-                        "(half of the chests in mineshafts, temples, shipwrecks, ocean ruins and ancient cities). 200: twice as often. 0: never.")
+                        "(4 to 15% of the chests in mineshafts, temples, shipwrecks, ocean ruins and ancient cities). 200: twice as often. 0: never.")
                 .defineInRange("abandonedBubieRate", 100, 0, 1000);
         UNLOCK_ALL_OUTFITS = b.comment("Every outfit is in the wardrobe from the start, without finding the abandoned Bubies.")
                 .define("unlockAllOutfits", false);
