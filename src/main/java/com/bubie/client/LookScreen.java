@@ -1,5 +1,6 @@
 package com.bubie.client;
 
+import com.bubie.Bubie;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.Face;
 import com.bubie.entity.Look;
@@ -16,24 +17,54 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * "Edit my Bubie": the My Bubie editor from bubie.gg, in the game. The Bubie on the left wears the look being tried
- * on (drag it to turn it); Save sends it to the server so every player sees it. Two tabs share the right side:
- * Appearance (casing, hoodie, light, eyes, mouth) and Outfits (grouped by set). The whole window follows the
+ * on (drag it to turn it); Save sends it to the server so every player sees it. Three tabs share the right side:
+ * Appearance (casing, hoodie, light, eyes, mouth), Outfits (a wardrobe of little Bubies) and Firmware. The whole window follows the
  * casing colour being tried on, in real time.
  */
 public class LookScreen extends Screen {
     private static final int W = 324, H = 212, STAGE_X = 8, STAGE_Y = 20, STAGE_W = 112, STAGE_H = 140, RIGHT = 130;
     private static final int NAME_Y = STAGE_Y + STAGE_H + 5, NAME_H = 14;
     private static final int TAB_Y = 4, TAB_H = 14, CONTENT_Y = 24, BOTTOM_Y = H - 24;
+
+    private static final int GRID_Y = CONTENT_Y + 15, CARD_COLUMNS = 4, CARD_ROWS = 2, CARD_W = 43, CARD_H = 44;
+
+    /** The wardrobe's filters: the sets are many and small, so they are shown in a few groups. */
+    private enum OutfitGroup {
+        ALL,
+        COSTUMES(OutfitSet.CHRISTMAS, OutfitSet.MAID, OutfitSet.FANTASY, OutfitSet.SPACE, OutfitSet.SCIENCE),
+        PAJAMAS(OutfitSet.PAJAMA, OutfitSet.CUTE),
+        MOBS(OutfitSet.KIGURUMI);
+
+        private final List<OutfitSet> sets;
+
+        OutfitGroup(OutfitSet... sets) {
+            this.sets = List.of(sets);
+        }
+
+        String key() {
+            return "bubie.look.group." + name().toLowerCase(Locale.ROOT);
+        }
+
+        /** With no outfit first, in every group: taking it off is never a search. */
+        List<Outfit> outfits() {
+            return Arrays.stream(Outfit.values()).filter(o -> this == ALL || o == Outfit.NONE || sets.contains(o.set())).toList();
+        }
+    }
 
     private record Hit(int x, int y, int w, int h, Runnable action, Component tip) {
         boolean contains(double mx, double my) {
@@ -51,7 +82,13 @@ public class LookScreen extends Screen {
     private Personality personality;
     private int left, top;
     private int tab;
-    private int outfitScroll, outfitMaxScroll;
+    private OutfitGroup outfitGroup = OutfitGroup.ALL;
+    /** The first row of cards on show. */
+    private int outfitRow;
+    /** The outfit under the mouse, as of the last frame. */
+    private Outfit hoveredOutfit;
+    /** The little Bubies on the cards: client only, never added to the world. */
+    private final Map<Outfit, BubieEntity> models = new EnumMap<>(Outfit.class);
     private static final float DEFAULT_YAW = -25.0F;
     private float yaw = DEFAULT_YAW;
     private boolean dragging;
@@ -189,98 +226,83 @@ public class LookScreen extends Screen {
                 () -> set(look.withMouth(look.mouth() - 1)), () -> set(look.withMouth(look.mouth() + 1)));
     }
 
-    /** Outfits, grouped by set. Scrolled by the wheel when more sets arrive. */
+    /** The wardrobe: every outfit worn by a little copy of this Bubie, eight at a time, with what it is under them. */
     private void outfits(GuiGraphics g, BubieUi.Theme theme, int mx, int my) {
-        int x = RIGHT, w = W - 8 - RIGHT, bottom = H - 30;
-        int cardW = w - 6;
-        g.enableScissor(left + x - 2, top + CONTENT_Y - 2, left + W - 6, top + bottom);
-        int y = CONTENT_Y - outfitScroll;
-        y = hatToggle(g, theme, mx, my, x, y, cardW, bottom);
-        y = card(g, theme, mx, my, x, y, cardW, Outfit.NONE, Component.translatable("bubie.look.outfit.none"), bottom);
-        for (OutfitSet set : OutfitSet.values()) {
-            if (set == OutfitSet.NONE) continue;
-            Outfit[] outfits = Outfit.of(set);
-            if (outfits.length == 0) continue;
-            y += 5;
-            if (y + 10 >= CONTENT_Y && y <= bottom) {
-                g.drawString(font, Component.translatable("bubie.outfit.set." + set.id()), x, y, theme.accent(), false);
-            }
-            y += 12;
-            for (Outfit outfit : outfits) {
-                y = card(g, theme, mx, my, x, y, cardW, outfit, Component.translatable("bubie.outfit." + outfit.id()), bottom);
-            }
+        int x = RIGHT, w = W - 8 - RIGHT;
+        int gap = 3, fw = (w - gap * (OutfitGroup.values().length - 1)) / OutfitGroup.values().length;
+        for (OutfitGroup group : OutfitGroup.values()) {
+            tabButton(g, theme, mx, my, x + group.ordinal() * (fw + gap), CONTENT_Y, fw, 12, Component.translatable(group.key()),
+                    outfitGroup == group, () -> {
+                        outfitGroup = group;
+                        outfitRow = 0;
+                    });
         }
-        Outfit worn = look.outfitType();
-        if (worn != Outfit.NONE) {
-            y += 4;
-            for (var line : font.split(Component.translatable("bubie.outfit." + worn.id() + ".desc"), cardW)) {
-                if (y + 10 >= CONTENT_Y && y <= bottom) g.drawString(font, line, x, y, theme.dim(), false);
-                y += 10;
-            }
+
+        List<Outfit> shown = outfitGroup.outfits();
+        int rows = (shown.size() + CARD_COLUMNS - 1) / CARD_COLUMNS, maxRow = Math.max(0, rows - CARD_ROWS);
+        outfitRow = Mth.clamp(outfitRow, 0, maxRow);
+        Outfit hovered = null;
+        for (int i = outfitRow * CARD_COLUMNS; i < Math.min(shown.size(), (outfitRow + CARD_ROWS) * CARD_COLUMNS); i++) {
+            int cx = x + i % CARD_COLUMNS * (CARD_W + gap), cy = GRID_Y + (i / CARD_COLUMNS - outfitRow) * (CARD_H + gap);
+            if (card(g, theme, mx, my, cx, cy, shown.get(i))) hovered = shown.get(i);
         }
-        g.disableScissor();
-        int contentH = (y + outfitScroll) - CONTENT_Y;
-        int viewH = bottom - CONTENT_Y;
-        outfitMaxScroll = Math.max(0, contentH - viewH);
-        if (outfitScroll > outfitMaxScroll) outfitScroll = outfitMaxScroll;
-        if (outfitMaxScroll > 0) {
-            int sx = x + w - 3;
-            g.fill(sx, CONTENT_Y, sx + 3, bottom, theme.screenDeep());
-            int thumbH = Math.max(16, viewH * viewH / Math.max(1, contentH));
-            int thumbY = CONTENT_Y + (viewH - thumbH) * outfitScroll / outfitMaxScroll;
+        hoveredOutfit = hovered;
+        if (maxRow > 0) {
+            int sx = x + w - 3, viewH = CARD_ROWS * (CARD_H + gap) - gap, thumbH = viewH * CARD_ROWS / rows;
+            int thumbY = GRID_Y + (viewH - thumbH) * outfitRow / maxRow;
+            g.fill(sx, GRID_Y, sx + 3, GRID_Y + viewH, theme.screenDeep());
             g.fill(sx, thumbY, sx + 3, thumbY + thumbH, theme.accent());
             g.fill(sx, thumbY, sx + 3, thumbY + 1, theme.accentLight());
         }
+
+        // the one under the mouse, or else the one it wears
+        Outfit about = hovered != null ? hovered : look.outfitType();
+        int y = GRID_Y + CARD_ROWS * (CARD_H + gap);
+        g.drawString(font, Component.translatable("bubie." + (about == Outfit.NONE ? "look." : "") + "outfit." + about.id()), x, y, theme.ink(), false);
+        if (about != Outfit.NONE) {
+            var lines = font.split(Component.translatable("bubie.outfit." + about.id() + ".desc"), w);
+            for (int i = 0; i < Math.min(3, lines.size()); i++) g.drawString(font, lines.get(i), x, y + 9 + i * 9, theme.inkSoft(), false);
+        }
+        hatToggle(g, theme, mx, my, x, H - 42, w);
     }
 
     /**
-     * The profession hat toggle, on top of the outfit list. In the bare hoodie it turns the job hat on or off; with an
-     * outfit it puts the job hat in place of the outfit's own hat. Returns the next y.
+     * The profession hat toggle, under the outfits. In the bare hoodie it turns the job hat on or off; with an outfit
+     * it puts the job hat in place of the outfit's own hat.
      */
-    private int hatToggle(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int x, int y, int w, int bottom) {
-        int h = 16, next = y + h + 4;
-        if (next < CONTENT_Y || y > bottom) return next;
-        boolean on = look.showsJobHat();
+    private void hatToggle(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int x, int y, int w) {
+        int h = 12;
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, hover ? theme.screenHover() : theme.screenLine());
-        g.fill(x, y + h - 1, x + w, y + h, theme.screenDeep());
-        int bx = x + 4, by = y + 3, bs = 10;
-        g.fill(bx - 1, by - 1, bx + bs + 1, by + bs + 1, theme.outline());
-        g.fill(bx, by, bx + bs, by + bs, on ? theme.accent() : theme.screenDeep());
-        if (on) g.drawString(font, "✔", bx + 2, by + 1, theme.screenDeep(), false);
-        g.drawString(font, Component.translatable("bubie.look.job_hat"), x + 19, y + 4, theme.accentLight(), false);
         Component tip = !BubieJobHatModel.hasHat(bubie.getJob()) ? Component.translatable("bubie.look.job_hat.tip_no_job")
                 : look.outfitType() != Outfit.NONE ? Component.translatable("bubie.look.job_hat.tip_outfit") : null;
-        listHit(x, y, w, h, bottom, () -> set(look.withShowsJobHat(!look.showsJobHat())), tip);
-        return next;
+        // its own label: the shared one is made for the dark screen, not for the casing
+        BubieUi.check(g, theme, font, x, y, w, h, Component.empty(), look.showsJobHat(), hover);
+        g.drawString(font, Component.translatable("bubie.look.job_hat"), x + 11, y + 2, hover ? theme.ink() : theme.inkSoft(), false);
+        hits.add(new Hit(x, y, w, h, () -> set(look.withShowsJobHat(!look.showsJobHat())), tip));
     }
 
-    /** One outfit row: a colour swatch, the name, and the active highlight; returns the next y. */
-    private int card(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int x, int y, int w, Outfit outfit, Component name, int bottom) {
-        int h = 20, next = y + h + 3;
-        if (next < CONTENT_Y || y > bottom) return next;
+    /** One outfit, on a small copy of this Bubie in the colours being tried on; returns whether the mouse is on it. */
+    private boolean card(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int x, int y, Outfit outfit) {
         boolean active = look.outfitType() == outfit;
-        boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, active ? theme.accent() : hover ? theme.screenHover() : theme.screenLine());
-        if (!active) g.fill(x, y + h - 1, x + w, y + h, theme.screenDeep());
-        else g.fill(x, y + h - 1, x + w, y + h, theme.accentDark());
-        int[] colors = outfit == Outfit.NONE ? Look.CLOTHS.get(look.cloth()).ramp() : outfit.colors();
-        int sx = x + 4, sy = y + 4, sw = 12;
-        g.fill(sx - 1, sy - 1, sx + sw + 1, sy + sw + 1, theme.outline());
-        for (int band = 0; band < 3; band++) {
-            g.fill(sx, sy + band * 4, sx + sw, sy + band * 4 + 4, 0xFF000000 | colors[Math.min(band, colors.length - 1)]);
+        boolean hover = mx >= x && mx < x + CARD_W && my >= y && my < y + CARD_H;
+        g.fill(x, y, x + CARD_W, y + CARD_H, active ? theme.accent() : hover ? theme.accentDark() : theme.screenDeep());
+        g.fill(x + 1, y + 1, x + CARD_W - 1, y + CARD_H - 1, hover ? theme.screenHover() : theme.screenLine());
+        BubieEntity model = models.computeIfAbsent(outfit, o -> Bubie.BUBIE_ENTITY.get().create(bubie.level()));
+        if (model != null) {
+            model.showAsItem(look.withOutfit(outfit), bubie.getJob(), ItemStack.EMPTY);
+            g.enableScissor(left + x + 1, top + y + 1, left + x + CARD_W - 1, top + y + CARD_H - 1);
+            drawModel(g, model, x + CARD_W / 2.0F, y + CARD_H - 5, 24.0F, DEFAULT_YAW);
+            g.disableScissor();
         }
-        g.drawString(font, name, x + 21, y + 6, active ? theme.screenDeep() : theme.accentLight(), false);
-        if (active) g.drawString(font, "✔", x + w - 12, y + 6, theme.screenDeep(), false);
-        final int index = outfit.ordinal();
-        listHit(x, y, w, h, bottom, () -> set(look.withOutfit(index)), null);
-        return next;
-    }
-
-    /** A hit of the scrolled list, cut to the part on show: a row half hidden at the edge must not take Save's click. */
-    private void listHit(int x, int y, int w, int h, int bottom, Runnable action, Component tip) {
-        int from = Math.max(y, CONTENT_Y), to = Math.min(y + h, bottom);
-        if (to > from) hits.add(new Hit(x, from, w, to - from, action, tip));
+        if (active) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 200); // over the model
+            g.fill(x + CARD_W - 11, y, x + CARD_W, y + 11, theme.accent());
+            g.drawString(font, "✔", x + CARD_W - 9, y + 2, theme.screenDeep(), false);
+            g.pose().popPose();
+        }
+        hits.add(new Hit(x, y, CARD_W, CARD_H, () -> set(look.withOutfit(outfit)), null));
+        return hover;
     }
 
     /** Firmware personality picker: one card each, showing each temperament and its effect. */
@@ -317,27 +339,37 @@ public class LookScreen extends Screen {
             int tw = i == keys.length - 1 ? total - (w + gap) * i : w;
             Component label = Component.translatable(keys[i]);
             boolean active = tab == i;
-            boolean hover = mx >= x && mx < x + tw && my >= TAB_Y && my < TAB_Y + TAB_H;
-            BubieUi.button(g, theme, font, x, TAB_Y, tw, TAB_H, Component.empty(), active, hover);
-            int lw = font.width(label);
-            float scale = lw > tw - 4 ? (tw - 4) / (float) lw : 1.0F;
-            g.pose().pushPose();
-            g.pose().translate(x + tw / 2.0F, TAB_Y + (TAB_H - 8 * scale) / 2.0F, 0.0F);
-            g.pose().scale(scale, scale, 1.0F);
-            int color = active ? theme.screenDeep() : hover ? theme.accentLight() : theme.accent();
-            g.drawString(font, label, -lw / 2, 0, color, false);
-            g.pose().popPose();
             final int index = i;
-            hits.add(new Hit(x, TAB_Y, tw, TAB_H, () -> {
-                tab = index;
-                if (index == 1) outfitScroll = 0;
-            }, null));
+            tabButton(g, theme, mx, my, x, TAB_Y, tw, TAB_H, label, active, () -> selectTab(index));
             x += tw + gap;
         }
     }
 
+    /** A tab, or a filter: its label shrinks to fit. */
+    private void tabButton(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int x, int y, int w, int h, Component label,
+                           boolean active, Runnable action) {
+        boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
+        BubieUi.button(g, theme, font, x, y, w, h, Component.empty(), active, hover);
+        int lw = font.width(label);
+        float scale = lw > w - 4 ? (w - 4) / (float) lw : 1.0F;
+        g.pose().pushPose();
+        g.pose().translate(x + w / 2.0F, y + (h - 8 * scale) / 2.0F, 0.0F);
+        g.pose().scale(scale, scale, 1.0F);
+        g.drawString(font, label, -lw / 2, 0, active ? theme.screenDeep() : hover ? theme.accentLight() : theme.accent(), false);
+        g.pose().popPose();
+        hits.add(new Hit(x, y, w, h, action, null));
+    }
+
     private void drawBubie(GuiGraphics g, int x, int y, int w, int h) {
+        // an outfit under the mouse is tried on by the big one right away
+        bubie.previewLook = tab == 1 && hoveredOutfit != null ? look.withOutfit(hoveredOutfit) : look;
         g.enableScissor(x, y, x + w, y + h);
+        drawModel(g, bubie, x + w / 2.0F, y + h - 24, 82.0F, yaw);
+        g.disableScissor();
+    }
+
+    /** A Bubie standing with its feet at {@code x, y}, turned by {@code yaw}; its own rotation is given back. */
+    private static void drawModel(GuiGraphics g, BubieEntity bubie, float x, float y, float scale, float yaw) {
         float bodyRot = bubie.yBodyRot, yRot = bubie.getYRot(), xRot = bubie.getXRot();
         float headO = bubie.yHeadRotO, head = bubie.yHeadRot, bodyO = bubie.yBodyRotO;
         float angle = 180.0F + yaw;
@@ -347,18 +379,15 @@ public class LookScreen extends Screen {
         bubie.setXRot(0);
         bubie.yHeadRot = angle;
         bubie.yHeadRotO = angle;
-        float scale = 82.0F;
         Quaternionf pose = new Quaternionf().rotateZ(Mth.PI).rotateX(-0.18F);
         Quaternionf camera = new Quaternionf().rotateX(-0.18F);
-        InventoryScreen.renderEntityInInventory(g, x + w / 2.0F, y + h - 24, scale,
-                new Vector3f(0, 0, 0), pose, camera, bubie);
+        InventoryScreen.renderEntityInInventory(g, x, y, scale, new Vector3f(0, 0, 0), pose, camera, bubie);
         bubie.yBodyRot = bodyRot;
         bubie.yBodyRotO = bodyO;
         bubie.setYRot(yRot);
         bubie.setXRot(xRot);
         bubie.yHeadRot = head;
         bubie.yHeadRotO = headO;
-        g.disableScissor();
     }
 
     private int swatches(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int y, String label, List<Look.Swatch> list,
@@ -459,7 +488,7 @@ public class LookScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (tab == 1 && mouseX >= left + RIGHT) {
-            outfitScroll = Mth.clamp(outfitScroll - (int) (scrollY * 12), 0, outfitMaxScroll);
+            outfitRow -= (int) Math.signum(scrollY); // kept in range when drawn
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -490,13 +519,17 @@ public class LookScreen extends Screen {
         set(next);
     }
 
-    /** For the screenshot director: how far the outfit list is scrolled. */
-    void scrollOutfits(int to) {
-        outfitScroll = to;
+    /** For the screenshot director: the filter (0 = all) and the first row on show. */
+    void showOutfits(int group, int row) {
+        outfitGroup = OutfitGroup.values()[group];
+        outfitRow = row;
     }
 
-    /** For the screenshot director: 0 = appearance, 1 = outfits, 2 = firmware. */
+    /** 0 = appearance, 1 = outfits (opened where the one it wears is), 2 = firmware. */
     void selectTab(int index) {
         tab = Mth.clamp(index, 0, 2);
+        hoveredOutfit = null;
+        outfitGroup = OutfitGroup.ALL;
+        outfitRow = Math.max(0, look.outfit() / CARD_COLUMNS - 1);
     }
 }

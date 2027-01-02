@@ -250,6 +250,20 @@ public final class ShotDirector {
         steps.add(new Step(wait, r));
     }
 
+    /** Puts the mouse at a GUI position, for what only shows on hover. */
+    private static void hoverGui(Minecraft mc, double x, double y) {
+        try {
+            for (String axis : new String[]{"xpos", "ypos"}) {
+                var field = net.minecraft.client.MouseHandler.class.getDeclaredField(axis);
+                field.setAccessible(true);
+                field.setDouble(mc.mouseHandler, axis.equals("xpos") ? x * mc.getWindow().getScreenWidth() / mc.getWindow().getGuiScaledWidth()
+                        : y * mc.getWindow().getScreenHeight() / mc.getWindow().getGuiScaledHeight());
+            }
+        } catch (ReflectiveOperationException e) {
+            LOG.warn("no hover", e);
+        }
+    }
+
     /** -PoutfitShots=all (or ids: pajama,bee): every outfit from the front, the side and the back, and the editor's list. */
     private static final boolean OUTFITS_ONLY = System.getProperty("bubie.outfitshots") != null;
 
@@ -286,15 +300,26 @@ public final class ShotDirector {
                     mc.setScreen(editor);
                     editor.selectTab(1);
                 }));
-        for (int i = 0; i < 4; i++) {
-            int page = i;
+        for (int i = 0; i < 6; i++) {
+            int page = i; // everything, page by page, then each group
             add(10, () -> {
                 if (!(mc.screen instanceof LookScreen editor)) return;
                 editor.setLook(com.bubie.entity.Look.DEFAULT.withOutfit(all[all.length - 1 - page]));
-                editor.scrollOutfits(page * 150);
+                editor.showOutfits(Math.max(0, page - 2), page < 3 ? page * 2 : 0);
             });
             add(30, () -> shot("outfit_editor_" + page));
         }
+        // the mouse on a card: the big Bubie tries it on, and the text is about it
+        for (String lang : new String[]{"pt_br", "es_es"}) {
+            add(5, () -> {
+                mc.getLanguageManager().setSelected(lang);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+                if (mc.screen instanceof LookScreen editor) editor.showOutfits(2, 0);
+                hoverGui(mc, mc.screen.width / 2.0 + 75, mc.screen.height / 2.0 - 45);
+            });
+            add(20, () -> shot("outfit_editor_hover_" + lang));
+        }
+        add(5, () -> mc.getLanguageManager().setSelected("en_us"));
         add(20, () -> LOG.info("shots done"));
         add(20, () -> Minecraft.getInstance().stop());
     }
