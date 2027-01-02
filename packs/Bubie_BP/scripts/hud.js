@@ -1,16 +1,14 @@
 // What the player sees outside the menus: a status line when looking at one of their Bubies, a little balloon over a
 // Bubie that needs something, the outline of a work area, and the Bubie Cam.
 import { EasingType, MolangVariableMap } from "@minecraft/server";
-import { edgePoints } from "./area.js";
+import { drawLines, edgeLines } from "./area.js";
 import { bubieOf, bubies } from "./bubie.js";
 import { clearCards, forgetCards, updateCards } from "./cards.js";
 import { cfg } from "./config.js";
 import { GLOW_RGB, GLYPH, HEALTH, Job, JOB_KEYS, Mode, Status, STATUS_KEYS } from "./const.js";
 import { formatDamage, streak } from "./damagelog.js";
 import { actionbar, blockAt, distSq, now, safe, tr, trRaw } from "./util.js";
-import { forgetZone, stopZone, tickZone } from "./zone.js";
-
-export { edgePoints };
+import { REDRAW, forgetZone, redrawZone, stopZone, tickZone } from "./zone.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").RawMessage} RawMessage */
@@ -146,8 +144,6 @@ export function balloon(b) {
  */
 /** @type {Map<string, {boxes: Box[], until: number, dim: string}>} */
 const outlines = new Map();
-/** @type {MolangVariableMap | undefined} */
-let outlineVars;
 
 /**
  * Outlines a Bubie's work area (in the colour of its screen), its chest (gold) and its home (green) for ten seconds,
@@ -179,13 +175,7 @@ function drawOutline(player) {
     const eye = player.location;
     for (const box of o.boxes) {
         try {
-            outlineVars ??= new MolangVariableMap();
-            outlineVars.setColorRGB("variable.color", { red: box.rgb[0], green: box.rgb[1], blue: box.rgb[2] });
-            outlineVars.setFloat("variable.size", 0.08);
-            for (const p of edgePoints(box)) {
-                if (distSq(p, eye) > 72 * 72) continue;
-                player.spawnParticle("bubie:outline", p, outlineVars);
-            }
+            drawLines(player, edgeLines(box).filter((l) => distSq(l.a, eye) <= 72 * 72), box.rgb, 0.04);
         } catch {
             // out of the loaded world: skip this box
         }
@@ -402,6 +392,7 @@ export function tickHud(players) {
     for (const player of players) {
         if (!player.isValid) continue;
         if (cams.has(player.id) && t % 2 === 0) camStep(player);
+        if (t % REDRAW === 0) redrawZone(player);
         if (t % 10 !== 0) continue;
         if (stages.has(player.id)) stageWatch(player);
         if (outlines.has(player.id)) drawOutline(player);

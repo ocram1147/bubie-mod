@@ -132,6 +132,31 @@ function bubieTapped(player, entity) {
 }
 
 /**
+ * Answers a tap on a Bubie: its menu, or the list of extras (`more`) for those who may command it.
+ * @param {Player} player @param {import("@minecraft/server").Entity} target @param {boolean} more
+ */
+function answerTap(player, target, more) {
+    try {
+        const b = bubies.get(target.id);
+        if (more && b && b.e.isValid && !b.seq && b.canCommand(player)) moreMenu(player, b).catch((err) => complain("more", err));
+        else bubieTapped(player, target);
+    } catch (err) {
+        complain("tap", err);
+    }
+}
+
+/**
+ * On a touch screen a tap on an entity IS a hit (only the button under it interacts), so it has to open the menu too.
+ * A Dummy is there to be hit. @param {Player} player @param {import("@minecraft/server").Entity} target
+ */
+function bubieHit(player, target) {
+    if (safe(() => player.inputInfo.lastInputModeUsed) !== InputMode.Touch || bubies.get(target.id)?.isDummy) return;
+    const held = safe(() => heldItem(player)?.typeId);
+    if (held === "minecraft:name_tag" || !firstTap(player)) return;
+    answerTap(player, target, player.isSneaking && held !== ITEM.CLIPBOARD);
+}
+
+/**
  * A tap on a Station's core that is ours to answer: an item of ours does its thing, anything else opens the menu.
  * @param {Player} player @param {import("@minecraft/server").Entity} target
  */
@@ -154,17 +179,10 @@ world.beforeEvents.playerInteractWithEntity.subscribe((ev) => {
         const mine = !!b && b.canCommand(player);
         const held = ev.itemStack?.typeId;
         if (mine && held === "minecraft:name_tag") return; // named the usual way
-        const more = mine && player.isSneaking && held !== ITEM.CLIPBOARD;
+        const more = player.isSneaking && held !== ITEM.CLIPBOARD;
         ev.cancel = true;
         if (!firstTap(player)) return;
-        system.run(() => {
-            try {
-                if (more && b && b.e.isValid && !b.seq) moreMenu(player, b).catch((err) => complain("more", err));
-                else bubieTapped(player, target);
-            } catch (err) {
-                complain("tap", err);
-            }
-        });
+        system.run(() => answerTap(player, target, more));
     } else if (type === ENTITY.CORE) {
         const held = ev.itemStack?.typeId;
         const special = held === ITEM.CLIPBOARD || held === ITEM.TRACKER || held === ITEM.BUBIE;
@@ -278,7 +296,9 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 
 world.afterEvents.entityHitEntity.subscribe((ev) => {
     const hit = ev.hitEntity, by = ev.damagingEntity;
-    if (!hit || hit.typeId !== ENTITY.CORE || !by || by.typeId !== "minecraft:player") return;
+    if (!hit || !by || by.typeId !== "minecraft:player") return;
+    if (hit.typeId === ENTITY.BUBIE) return bubieHit(/** @type {Player} */ (by), hit);
+    if (hit.typeId !== ENTITY.CORE) return;
     try {
         const player = /** @type {Player} */ (by);
         const mode = safe(() => player.inputInfo.lastInputModeUsed);

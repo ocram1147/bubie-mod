@@ -397,5 +397,5 @@ item.bubie:hard_drive=机械硬盘
 item.bubie:solid_state_drive=固态硬盘
 item.bubie:wireless_station=无线基站
 pack.description=为你工作的显像管小机器人：伐木、挖掘、种田、采矿、搬运和守卫。
-pack.name=Bubie 3.2.2
+pack.name=Bubie 3.2.3
 tile.bubie:bubie_station.name=Bubie基站

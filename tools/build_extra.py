@@ -54,7 +54,7 @@ def particles():
         },
     }, RP, "particles", "debris.particle.json")
 
-    # one still dot of a work area's outline
+    # one line of a work area's outline: a square stretched along its direction, turned to face the camera
     write_json({
         "format_version": "1.10.0",
         "particle_effect": {
@@ -64,8 +64,11 @@ def particles():
                 "minecraft:emitter_rate_instant": {"num_particles": 1},
                 "minecraft:emitter_lifetime_once": {"active_time": 0.1},
                 "minecraft:emitter_shape_point": {},
-                "minecraft:particle_lifetime_expression": {"max_lifetime": 0.6},
-                "minecraft:particle_appearance_billboard": billboard(["variable.size", "variable.size"], square),
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+                "minecraft:particle_appearance_billboard": {
+                    **billboard(["variable.half", "variable.thick"], square),
+                    "facing_camera_mode": "lookat_direction",
+                    "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}},
                 "minecraft:particle_appearance_tinting": tint,
             },
         },

@@ -77,6 +77,30 @@ test("nearest chest at the bottom of the world", async () => {
     b.e._loc = { x: 100.5, y: -61, z: 100.5 }; 
     assert.ok(ui.nearestContainer(b));
 });
+test("touch: a tap on a Bubie arrives as a hit and opens its menu once; a mouse hit and a Dummy's do not", async () => {
+    clear();
+    const b = await newBubie(player, 110, 63, 110);
+    await sim.run(100); // it has booted
+    const hits = async (mode, n = 3) => {
+        await sim.run(10);
+        player._inputMode = mode;
+        sim.forms.length = 0;
+        for (let i = 0; i < n; i++) sim.hit(player, b.e); // a held finger hits again and again
+        await sim.run(3);
+        return sim.forms.length;
+    };
+    assert.equal(await hits("Touch"), 1, "its menu, once");
+    assert.equal(await hits("KeyboardAndMouse"), 0, "a punch stays a punch");
+    player.isSneaking = true;
+    assert.equal(await hits("Touch"), 1, "the list of extras");
+    player.isSneaking = false;
+    const job = b.d.job;
+    b.setJob(K.Job.DUMMY);
+    b.setMode(K.Mode.WORK);
+    assert.equal(await hits("Touch"), 0, "a Dummy is there to be hit");
+    b.setJob(job);
+    player._inputMode = "KeyboardAndMouse";
+});
 test("look being tried on is already saved when the game stops", async () => {
     b.e._loc = { x: 100.5, y: 64, z: 100.5 }; b.d.look.shell = 0; b.save();
     let stop; const at = new Promise((r) => (stop = r));

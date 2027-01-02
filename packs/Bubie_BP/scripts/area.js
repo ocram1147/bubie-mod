@@ -1,4 +1,5 @@
 // Work areas: boxes of blocks, both corners inclusive (entity/WorkArea.java).
+import { MolangVariableMap } from "@minecraft/server";
 import { CONTAINER_TYPES } from "./blocks.js";
 import { ITEM, Job } from "./const.js";
 import { blockAt } from "./util.js";
@@ -143,36 +144,57 @@ export function areaBox(c, w, l, up, down, max) {
 }
 
 /**
- * Points along the twelve edges of a box, at most `perEdge` to an edge; `flat` leaves out all but its floor.
- * @param {Area} box */
-export function edgePoints(box, perEdge = 17, flat = false) {
+ * One straight piece of an outline: its two ends.
+ * @typedef {{a: import("@minecraft/server").Vector3, b: import("@minecraft/server").Vector3}} Line
+ */
+
+/**
+ * The twelve edges of a box, cut into pieces of at most `longest` blocks (a piece whose middle is off the screen or far
+ * away may not be drawn, so a long edge is never left to a single one).
+ * @param {Area} box @param {number} longest @returns {Line[]}
+ */
+export function edgeLines(box, longest = 8) {
     const { min, max } = box;
-    /** @type {import("@minecraft/server").Vector3[]} */
+    /** @type {Line[]} */
     const out = [];
-    /** @param {number} len */
-    const axis = (len) => Math.max(2, Math.min(perEdge, Math.round(len) + 1));
-    /**
-     * @param {number} ax
-     * @param {number} ay
-     * @param {number} az
-     * @param {number} bx
-     * @param {number} by
-     * @param {number} bz
-     */
+    /** @param {number} ax @param {number} ay @param {number} az @param {number} bx @param {number} by @param {number} bz */
     const line = (ax, ay, az, bx, by, bz) => {
-        const len = Math.abs(bx - ax) + Math.abs(by - ay) + Math.abs(bz - az);
-        const n = axis(len);
-        for (let i = 0; i < n; i++) {
-            const f = i / (n - 1);
-            out.push({ x: ax + (bx - ax) * f, y: ay + (by - ay) * f, z: az + (bz - az) * f });
-        }
+        const n = Math.max(1, Math.ceil((Math.abs(bx - ax) + Math.abs(by - ay) + Math.abs(bz - az)) / longest));
+        /** @param {number} f */
+        const at = (f) => ({ x: ax + (bx - ax) * f, y: ay + (by - ay) * f, z: az + (bz - az) * f });
+        for (let i = 0; i < n; i++) out.push({ a: at(i / n), b: at((i + 1) / n) });
     };
-    for (const y of flat ? [min.y] : [min.y, max.y]) {
+    for (const y of [min.y, max.y]) {
         line(min.x, y, min.z, max.x, y, min.z);
         line(min.x, y, max.z, max.x, y, max.z);
         line(min.x, y, min.z, min.x, y, max.z);
         line(max.x, y, min.z, max.x, y, max.z);
     }
-    if (!flat) for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) line(x, min.y, z, x, max.y, z);
+    for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) line(x, min.y, z, x, max.y, z);
     return out;
+}
+
+/** @type {MolangVariableMap | undefined} */
+let vars;
+
+/**
+ * Draws lines for one player. Each is a single particle stretched from end to end, so they are solid.
+ * @param {import("@minecraft/server").Player} player @param {Line[]} lines @param {number[]} rgb
+ * @param {number} thick half the width of a line, in blocks @param {number} life how long it stays, in seconds: a
+ * little more than the time to the next drawing
+ */
+export function drawLines(player, lines, rgb, thick, life = 0.6) {
+    vars ??= new MolangVariableMap();
+    vars.setColorRGB("variable.color", { red: rgb[0], green: rgb[1], blue: rgb[2] });
+    vars.setFloat("variable.thick", thick);
+    vars.setFloat("variable.life", life);
+    for (const { a, b } of lines) {
+        const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, len = Math.hypot(x, y, z);
+        if (len < 0.01) continue;
+        vars.setFloat("variable.dx", x / len);
+        vars.setFloat("variable.dy", y / len);
+        vars.setFloat("variable.dz", z / len);
+        vars.setFloat("variable.half", len / 2 + thick); // a little longer, so that corners close
+        player.spawnParticle("bubie:outline", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, vars);
+    }
 }

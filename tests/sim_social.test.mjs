@@ -8,6 +8,7 @@ const player = newPlayer("ocram1147", 98.5, 64, 98.5);
 const hud = await import("../packs/Bubie_BP/scripts/hud.js");
 let a, b;
 
+const { edgeLines } = await import("../packs/Bubie_BP/scripts/area.js");
 test("it runs from a monster and comes back; a Bubie told to stay does not", async () => {
     a = await newBubie(player, 102, 63, 100);
     await sim.run(40);
@@ -137,8 +138,10 @@ test("the status line, a balloon over a Bubie in trouble and the area outline", 
     assert.equal(hud.showArea(player, b), true);
     await sim.run(30);
     assert.ok(sim.played.particles.has("bubie:outline"));
-    const pts = hud.edgePoints({ min: { x: 0, y: 0, z: 0 }, max: { x: 64, y: 8, z: 64 }, rgb: [1, 1, 1] });
-    assert.ok(pts.length <= 12 * 17, `${pts.length} dots for a big area`);
+    const lines = edgeLines({ min: { x: 0, y: 0, z: 0 }, max: { x: 64, y: 8, z: 64 } });
+    assert.ok(lines.length <= 12 * 8, `${lines.length} lines for a big area`);
+    const long = lines.reduce((sum, l) => sum + Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y, l.b.z - l.a.z), 0);
+    assert.equal(long, 8 * 64 + 4 * 8, "the lines cover every edge from end to end, without gaps");
     assertClean("after the HUD");
 });
 

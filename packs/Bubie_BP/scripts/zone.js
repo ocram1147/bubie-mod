@@ -1,7 +1,7 @@
 // "Adjust in the world": the work area seen from above while big buttons move and size it. On the PC the area is drawn
 // with the mouse; a thumb or a stick has no such thing, so here every change is a tap and the outline follows it.
-import { EasingType, MolangVariableMap } from "@minecraft/server";
-import { areaBox, edgePoints } from "./area.js";
+import { EasingType } from "@minecraft/server";
+import { areaBox, drawLines, edgeLines } from "./area.js";
 import { GLOW_RGB, Job } from "./const.js";
 import { blockAt, blockOf, now, safe } from "./util.js";
 
@@ -9,6 +9,7 @@ import { blockAt, blockOf, now, safe } from "./util.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {import("./bubie.js").Bubie} Bubie */
 /** @typedef {import("./area.js").Area} Area */
+/** @typedef {import("./area.js").Line} Line */
 /** @typedef {{x: number, z: number}} Flat */
 /**
  * @typedef {object} Zone
@@ -19,8 +20,8 @@ import { blockAt, blockOf, now, safe } from "./util.js";
  * @property {number} step blocks per tap
  * @property {number} until
  * @property {string} dim
- * @property {number} dot how big the dots of the outline are
- * @property {Vector3[]} ring the edge of the area on top of the ground, for an area that lies below it
+ * @property {number} thick half the width of the outline's lines
+ * @property {Line[]} ring the edge of the area on top of the ground, for an area that lies below it
  * @property {"seen" | "far" | "covered"} view
  * @property {number[]} rgb
  * @property {Vector3[]} marks the chest and the home
@@ -29,13 +30,15 @@ import { blockAt, blockOf, now, safe } from "./util.js";
 const TICKS = 20 * 60 * 5, PITCH = 55, FAR = 56, COVER = 12;
 /**
  * What the camera sees at one block of distance, half its height and half its width (60 degrees, on a 16:9 screen; a
- * wider one sees more), and the part of the picture the area must fit in: left of the buttons.
+ * wider one sees more), and the part of the picture the area must fit in: left of the buttons. On a wide phone the same
+ * place is nearer to the middle, where the buttons are, so there is room to spare on the right.
  */
-const TALL = Math.tan(Math.PI / 6), WIDE = (TALL * 16) / 9, LEFT = -0.96, RIGHT = -0.28, EDGE = 0.92;
+const TALL = Math.tan(Math.PI / 6), WIDE = (TALL * 16) / 9, LEFT = -0.96, RIGHT = -0.35, EDGE = 0.92;
+/** The outline is drawn this often (ticks) and lasts this long (seconds): short, so that an old one never lingers beside the new. */
+export const REDRAW = 4;
+const LIFE = 0.3;
 /** @type {Map<string, Zone>} */
 const zones = new Map();
-/** @type {MolangVariableMap | undefined} */
-let vars;
 
 /** To the right of a direction. @param {Flat} f @returns {Flat} */
 const rightOf = (f) => ({ x: -f.z, z: f.x });
@@ -59,7 +62,7 @@ export function startZone(player, b, area) {
     /** @type {Zone} */
     const z = {
         area: { min: { ...area.min }, max: { ...area.max } }, ref: blockOf(b.e.location).y, ahead: facing(player.getRotation().y), max: b.maxAreaSide, step: 1,
-        until: now() + TICKS, dim: player.dimension.id, dot: 0.08, ring: [], view: "seen", rgb: GLOW_RGB[b.d.look.glow] ?? GLOW_RGB[0],
+        until: now() + TICKS, dim: player.dimension.id, thick: 0.04, ring: [], view: "seen", rgb: GLOW_RGB[b.d.look.glow] ?? GLOW_RGB[0],
         marks: [b.chest, b.homeHere ? b.home : null].filter((p) => p !== null),
     };
     zones.set(player.id, z);
@@ -158,7 +161,7 @@ function aim(player, z) {
     // deep under the ground, or in the Nether, a camera above the area would only see rock: the player's own view stays
     z.view = Math.hypot(x - me.x, mz - me.z) > FAR ? "far" : roof !== undefined && roof - me.y > COVER ? "covered" : "seen";
     z.ring = z.view === "seen" ? ring(player, z.area) : [];
-    z.dot = 0.08;
+    z.thick = 0.04;
     if (z.view === "seen") {
         const y = Math.min(me.y + 24, Math.max(Math.floor(me.y), (groundAt(player, x, mz) ?? me.y - 1) + 1));
         const spot = place(player, z, y);
@@ -166,7 +169,7 @@ function aim(player, z) {
             player.camera.setCamera("minecraft:free", { location: spot.location, rotation: spot.rotation, easeOptions: { easeTime: 0.25, easeType: EasingType.OutCubic } });
             return true;
         }, false);
-        if (shown && spot) z.dot = Math.min(0.35, spot.far * 0.005);
+        if (shown && spot) z.thick = Math.max(0.04, Math.min(0.2, spot.far * 0.0025));
         else z.view = "covered";
     }
     if (z.view !== "seen") safe(() => player.camera.clear());
@@ -214,14 +217,28 @@ function place(player, z, ground) {
     return null;
 }
 
-/** The edge of an area laid over the ground. @param {Player} player @param {Area} a */
+/** The edge of an area laid over the ground, rising and falling with it. @param {Player} player @param {Area} a */
 function ring(player, a) {
-    /** @type {Vector3[]} */
+    /** @type {Line[]} */
     const out = [];
-    const box = { min: { x: a.min.x, y: 0, z: a.min.z }, max: { x: a.max.x + 1, y: 0, z: a.max.z + 1 } };
-    for (const p of edgePoints(box, 17, true)) {
-        const y = groundAt(player, Math.min(p.x, a.max.x), Math.min(p.z, a.max.z));
-        if (y !== undefined) out.push({ x: p.x, y: y + 1.15, z: p.z });
+    const x0 = a.min.x, z0 = a.min.z, x1 = a.max.x + 1, z1 = a.max.z + 1;
+    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) {
+        const n = Math.min(32, Math.abs(bx - ax) + Math.abs(bz - az));
+        /** @type {Vector3 | undefined} */
+        let last;
+        for (let i = 0; i <= n; i++) {
+            const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
+            const y = groundAt(player, Math.min(x, a.max.x), Math.min(z, a.max.z));
+            const p = y === undefined ? undefined : { x, y: y + 1.15, z };
+            const before = out[out.length - 1];
+            if (p && last) {
+                // level ground goes on in the same line, up to eight blocks
+                const level = i > 1 && before?.b === last && before.a.y === p.y && last.y === p.y;
+                if (level && Math.hypot(p.x - before.a.x, p.z - before.a.z) <= 8) before.b = p;
+                else out.push({ a: last, b: p });
+            }
+            last = p;
+        }
     }
     return out;
 }
@@ -229,19 +246,12 @@ function ring(player, a) {
 /** @param {Player} player @param {Zone} z */
 function drawZone(player, z) {
     const { min, max } = z.area;
-    /** @param {Vector3[]} points @param {number[]} rgb */
-    const dots = (points, rgb) => {
-        vars ??= new MolangVariableMap();
-        vars.setColorRGB("variable.color", { red: rgb[0], green: rgb[1], blue: rgb[2] });
-        vars.setFloat("variable.size", z.dot);
-        for (const p of points) player.spawnParticle("bubie:outline", p, vars);
-    };
-    safe(() => dots(edgePoints({ min, max: { x: max.x + 1, y: max.y + 1, z: max.z + 1 } }), z.rgb));
-    safe(() => dots(z.ring, [1, 1, 1]));
-    for (const m of z.marks) safe(() => dots(edgePoints({ min: m, max: { x: m.x + 1, y: m.y + 1, z: m.z + 1 } }), [1, 0.8, 0.2]));
+    safe(() => drawLines(player, edgeLines({ min, max: { x: max.x + 1, y: max.y + 1, z: max.z + 1 } }), z.rgb, z.thick, LIFE));
+    safe(() => drawLines(player, z.ring, [1, 1, 1], z.thick, LIFE));
+    for (const m of z.marks) safe(() => drawLines(player, edgeLines({ min: m, max: { x: m.x + 1, y: m.y + 1, z: m.z + 1 } }), [1, 0.8, 0.2], z.thick, LIFE));
 }
 
-/** Twice a second: keeps the outline up, and never outlives its reason. @param {Player} player */
+/** Twice a second: whether one is being drawn; it never outlives its reason. @param {Player} player */
 export function tickZone(player) {
     const z = zones.get(player.id);
     if (!z) return false;
@@ -249,6 +259,11 @@ export function tickZone(player) {
         stopZone(player);
         return false;
     }
-    drawZone(player, z);
     return true;
+}
+
+/** Draws the outline again. @param {Player} player */
+export function redrawZone(player) {
+    const z = zones.get(player.id);
+    if (z && player.dimension.id === z.dim) drawZone(player, z);
 }

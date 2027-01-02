@@ -209,6 +209,10 @@ def main():
         particles.add(d["identifier"])
         if not texture_exists(d["basic_render_parameters"]["texture"]):
             err(f"particle {d['identifier']}: texture is missing")
+        # the official page says "custom_direction", which the game ignores without a word
+        board = data[f]["particle_effect"]["components"].get("minecraft:particle_appearance_billboard", {})
+        if board.get("direction", {}).get("mode", "custom") not in ("custom", "derive_from_velocity"):
+            err(f"particle {d['identifier']}: the game does not know this direction mode")
 
     # ---- what the scripts name
     src = "\n".join(f.read_text(encoding="utf-8") for f in sorted((BP / "scripts").rglob("*.js")))

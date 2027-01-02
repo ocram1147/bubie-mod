@@ -397,5 +397,5 @@ item.bubie:hard_drive=HD
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=Estação Sem Fio
 pack.description=Um robozinho de TV de tubo que trabalha para você: corta árvores, cava, planta, minera, carrega itens e protege a base.
-pack.name=Bubie 3.2.2
+pack.name=Bubie 3.2.3
 tile.bubie:bubie_station.name=Estação do Bubie

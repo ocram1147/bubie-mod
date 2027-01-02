@@ -397,5 +397,5 @@ item.bubie:hard_drive=Festplatte
 item.bubie:solid_state_drive=SSD
 item.bubie:wireless_station=Funkstation
 pack.description=Ein kleiner Röhren-Roboter, der für dich arbeitet: fällt Bäume, gräbt, erntet, baut ab, transportiert und hält Wache.
-pack.name=Bubie 3.2.2
+pack.name=Bubie 3.2.3
 tile.bubie:bubie_station.name=Bubie-Station
