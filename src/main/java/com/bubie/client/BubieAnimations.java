@@ -174,6 +174,24 @@ public final class BubieAnimations {
             b.addAnimation("left_arm", rot(k(0, 0, 0, 0), k(0.35F, -18, 0, -16), k(0.75F, -14, 0, -24), k(1.1F, 0, 0, 0)));
             ALL.put(Gesture.CHAT_NOD, b.build());
         }
+        // ------------------------------------------------------------ REFUSE: arms folded, the head says no
+        {
+            var b = AnimationDefinition.Builder.withLength(1.3F);
+            b.addAnimation("head", rot(k(0, 0, 0, 0), k(0.2F, 4, 30, 0), k(0.4F, 4, -30, 0), k(0.6F, 4, 28, 0),
+                    k(0.8F, 4, -24, 0), k(1.0F, 2, 10, 0), k(1.3F, 0, 0, 0)));
+            b.addAnimation("right_arm", rot(k(0, 0, 0, 0), k(0.2F, -58, -38, 0), k(1.0F, -58, -38, 0), k(1.3F, 0, 0, 0)));
+            b.addAnimation("left_arm", rot(k(0, 0, 0, 0), k(0.2F, -50, 38, 0), k(1.0F, -50, 38, 0), k(1.3F, 0, 0, 0)));
+            ALL.put(Gesture.REFUSE, b.build());
+        }
+        // ------------------------------------------------------------ SULK: turns away, chin up
+        {
+            var b = AnimationDefinition.Builder.withLength(1.8F);
+            b.addAnimation("head", rot(k(0, 0, 0, 0), k(0.3F, -14, 58, 0), k(1.0F, -16, 62, 4), k(1.45F, -14, 58, 0), k(1.8F, 0, 0, 0)));
+            b.addAnimation("torso", rot(k(0, 0, 0, 0), k(0.35F, 0, 16, 0), k(1.45F, 0, 16, 0), k(1.8F, 0, 0, 0)));
+            b.addAnimation("right_arm", rot(k(0, 0, 0, 0), k(0.35F, -50, -34, 0), k(1.45F, -50, -34, 0), k(1.8F, 0, 0, 0)));
+            b.addAnimation("left_arm", rot(k(0, 0, 0, 0), k(0.35F, -42, 34, 0), k(1.45F, -42, 34, 0), k(1.8F, 0, 0, 0)));
+            ALL.put(Gesture.SULK, b.build());
+        }
     }
 
     // ---------------------------------------------------------------- tiny builders

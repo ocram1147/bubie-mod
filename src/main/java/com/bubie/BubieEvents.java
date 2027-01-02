@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -61,6 +62,12 @@ public final class BubieEvents {
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             BubieBackpack.clearPlayerState(player);
+        }
+    }
+
+    public static void onDamaged(LivingDamageEvent.Post event) {
+        if (event.getNewDamage() > 0 && event.getEntity() instanceof ServerPlayer player) {
+            BubieBackpack.tryPayback(player, event.getSource());
         }
     }
 

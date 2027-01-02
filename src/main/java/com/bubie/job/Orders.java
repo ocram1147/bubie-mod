@@ -285,7 +285,12 @@ public final class Orders {
     }
 
     public void edit(ServerPlayer owner, int action, int value) {
-        if (action >= BringOrder.RESOURCE) { bring.edit(action, value); return; }
+        if (action >= BringOrder.RESOURCE) {
+            // only a new request can be refused: calling one off always works
+            boolean request = action == BringOrder.TOGGLE && bring.supported() && !bring.active() && !bot.runner().isDelivering();
+            if (!request || !bot.rebel().refuses(owner)) bring.edit(action, value);
+            return;
+        }
         if (bring.active()) return;
         if (!supported(bot.getJob()) || (action >= TARGET && !delivery())) return;
         CompoundTag d = data().copy();

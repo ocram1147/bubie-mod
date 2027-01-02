@@ -47,7 +47,13 @@ public record BubieCommandPayload(int entityId, int command, int value) implemen
             int v = payload.value();
             if (!bubie.canCommand(player) || bubie.distanceToSqr(player) > 12 * 12) return;
             switch (payload.command()) {
-                case SET_MODE -> bubie.setMode(Mode.byId(v));
+                case SET_MODE -> {
+                    Mode mode = Mode.byId(v);
+                    // telling it to stay always works: a stop is not up for discussion
+                    boolean order = mode == Mode.FOLLOW || mode == Mode.WORK && bubie.getJob().works();
+                    if (order && mode != bubie.getMode() && bubie.rebel().refuses(player)) return;
+                    bubie.setMode(mode);
+                }
                 case SET_JOB -> {
                     // without Base Blueprint the Builder is skipped, in whichever direction the player was going
                     JobType job = JobType.byId(v);

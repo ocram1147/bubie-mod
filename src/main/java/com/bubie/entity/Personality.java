@@ -14,7 +14,9 @@ public enum Personality {
     /** Bouncy and upbeat: brighter voice, stays awake longer, celebrates and hops more. */
     ENERGETIC("energetic", 1.12F, 240, 2.0F),
     /** Gentle and sensitive: soft slightly higher voice, loves petting (heals more). */
-    SHY("shy", 1.05F, 160, 3.0F);
+    SHY("shy", 1.05F, 160, 3.0F),
+    /** Does things its own way: see {@link Rebel}. Only ever picked by the player, never rolled for a new Bubie. */
+    REBEL("rebel", 0.94F, 200, 2.0F);
 
     private final String id;
     /** Base pitch multiplier for this Bubie's custom CRT voice sounds. */
@@ -55,8 +57,8 @@ public enum Personality {
         return CURIOUS;
     }
 
+    /** For a new Bubie. Never the Rebel: refusing orders must be something the player asked for. */
     public static Personality random(RandomSource rand) {
-        Personality[] all = values();
-        return all[rand.nextInt(all.length)];
+        return byIndex(rand.nextInt(REBEL.ordinal()));
     }
 }

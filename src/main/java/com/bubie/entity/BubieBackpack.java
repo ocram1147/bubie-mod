@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -57,7 +58,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * ({@code copyOnDeath}, survives dimension changes and logouts). While powered, the carried Bubie grants:
  * <ul>
  *   <li><b>Firmware perk:</b> Shy = subtle health regen even when hungry; Energetic = light speed boost;
- *       Curious = short item/XP magnet + extended ore radar; Cozy = auto-torch in darkness from Bubie storage.</li>
+ *       Curious = short item/XP magnet + extended ore radar; Cozy = auto-torch in darkness from Bubie storage;
+ *       Rebel = slaps back what hits you.</li>
  *   <li><b>Universal perks:</b> Emergency SOS shield below 2 hearts, low-durability tool warning, overflow pickup
  *       into the Bubie's Drive storage, Creeper radar, and rare-ore sniffing.</li>
  *   <li><b>Chip synergy:</b> Efficiency lowers battery drain, Range widens radar/magnet, Speed boosts Shy/Energetic.</li>
@@ -87,6 +89,7 @@ public final class BubieBackpack {
     private static final Map<UUID, Long> LAST_ORE_ALERT = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_REGEN = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_SOS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_PAYBACK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_TOOL_WARN = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_LOW_BATTERY = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_OVERFLOW_MSG = new ConcurrentHashMap<>();
@@ -124,6 +127,7 @@ public final class BubieBackpack {
         LAST_ORE_ALERT.remove(id);
         LAST_REGEN.remove(id);
         LAST_SOS.remove(id);
+        LAST_PAYBACK.remove(id);
         LAST_TOOL_WARN.remove(id);
         LAST_LOW_BATTERY.remove(id);
         LAST_OVERFLOW_MSG.remove(id);
@@ -335,6 +339,24 @@ public final class BubieBackpack {
         }
         player.displayClientMessage(Component.translatable("bubie.backpack.sos", bubieName(tag)), true);
         if (player instanceof ServerPlayer sp) syncToAll(sp, Face.ALERT);
+        return true;
+    }
+
+    /** Rebel firmware: slaps back whatever hits its carrier up close (1 heart, every 3 seconds). Never another player. */
+    public static boolean tryPayback(Player player, DamageSource source) {
+        if (!has(player) || player.isSpectator() || !(player.level() instanceof ServerLevel level)) return false;
+        if (!(source.getDirectEntity() instanceof LivingEntity attacker) || attacker instanceof Player
+                || attacker == player || !attacker.isAlive() || attacker instanceof BubieEntity) return false;
+        CompoundTag tag = player.getData(ATTACHMENT);
+        if (!hasEnergy(tag) || firmware(tag) != Personality.REBEL) return false;
+        long now = level.getGameTime();
+        UUID id = player.getUUID();
+        if (now - LAST_PAYBACK.getOrDefault(id, -1000L) < 60) return false;
+        LAST_PAYBACK.put(id, now);
+        if (!attacker.hurt(level.damageSources().thorns(player), 2.0F)) return false;
+        spendEnergy(tag, 30, chipCount(tag, player.registryAccess(), ChipType.EFFICIENCY));
+        level.sendParticles(ParticleTypes.CRIT, attacker.getX(), attacker.getY(0.6), attacker.getZ(), 6, 0.25, 0.25, 0.25, 0.1);
+        level.playSound(null, player.blockPosition(), BubieSounds.CHIRP_HAPPY.get(), SoundSource.PLAYERS, 0.6F, 1.2F);
         return true;
     }
 

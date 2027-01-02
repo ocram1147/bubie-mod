@@ -27,7 +27,11 @@ public enum Gesture {
     /** Startled by nearby lightning: quick hop with arms flung wide. */
     STARTLE(18),
     /** Chatting with another Bubie: expressive nod and little hand gesture. */
-    CHAT_NOD(22);
+    CHAT_NOD(22),
+    /** A Rebel says no to an order: shakes its head with the arms folded. */
+    REFUSE(26),
+    /** A Rebel pretends it did not hear: chin up, looking the other way. */
+    SULK(36);
 
     /** Entity event ids from here on (vanilla uses well under 100). */
     public static final int EVENT_BASE = 100;

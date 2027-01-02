@@ -283,29 +283,29 @@ public class LookScreen extends Screen {
         if (to > from) hits.add(new Hit(x, from, w, to - from, action, tip));
     }
 
-    /** Firmware personality picker: 4 cards showing each temperament and its effect. */
+    /** Firmware personality picker: one card each, showing each temperament and its effect. */
     private void firmware(GuiGraphics g, BubieUi.Theme theme, int mx, int my) {
         int x = RIGHT, w = W - 8 - RIGHT, y = CONTENT_Y;
         g.drawString(font, Component.translatable("bubie.look.firmware.hint"), x, y, theme.inkSoft(), false);
         y += 12;
         for (Personality p : Personality.values()) {
-            int h = 34;
+            int h = 29;
             boolean active = personality == p;
             boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
             g.fill(x, y, x + w, y + h, active ? theme.accent() : hover ? theme.screenHover() : theme.screenLine());
             g.fill(x, y + h - 1, x + w, y + h, active ? theme.accentDark() : theme.screenDeep());
             int titleColor = active ? theme.screenDeep() : theme.accentLight();
             int descColor = active ? theme.screen() : theme.dim();
-            g.drawString(font, Component.translatable(p.key()), x + 6, y + 4, titleColor, false);
-            if (active) g.drawString(font, "✔", x + w - 12, y + 4, theme.screenDeep(), false);
+            g.drawString(font, Component.translatable(p.key()), x + 6, y + 2, titleColor, false);
+            if (active) g.drawString(font, "✔", x + w - 12, y + 2, theme.screenDeep(), false);
             Component fullDesc = Component.translatable(p.descKey());
             var lines = font.split(fullDesc, w - 12);
             for (int li = 0; li < Math.min(2, lines.size()); li++) {
-                g.drawString(font, lines.get(li), x + 6, y + 14 + li * 9, descColor, false);
+                g.drawString(font, lines.get(li), x + 6, y + 11 + li * 9, descColor, false);
             }
             final Personality chosen = p;
             hits.add(new Hit(x, y, w, h, () -> personality = chosen, lines.size() > 2 ? fullDesc : null));
-            y += h + 3;
+            y += h + 1;
         }
     }
 

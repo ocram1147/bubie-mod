@@ -194,7 +194,7 @@ public class CompanionGameTests {
         h.succeed();
     }
 
-    private static ServerPlayer owner(GameTestHelper h) {
+    static ServerPlayer owner(GameTestHelper h) {
         BubieGameTests.floor(h, Blocks.STONE);
         // Register in the level only. Simulating a real login triggers optional mod handshakes.
         ServerPlayer player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "EscortTest"));
@@ -206,7 +206,7 @@ public class CompanionGameTests {
         return player;
     }
 
-    private static BubieEntity helper(GameTestHelper h, ServerPlayer owner, JobType job) {
+    static BubieEntity helper(GameTestHelper h, ServerPlayer owner, JobType job) {
         var b = h.spawn(Bubie.BUBIE_ENTITY.get(), new BlockPos(6, 1, 5));
         b.setOwnerUUID(owner.getUUID());
         b.setEnergy(30000);

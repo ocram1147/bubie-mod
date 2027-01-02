@@ -56,6 +56,8 @@ public final class BringOrder {
     public boolean active() { return supported() && data().getBoolean("active"); }
     public boolean returning() { return active() && data().getBoolean("return"); }
     public int amount() { return data().contains("qty") ? data().getInt("qty") : 64; }
+    /** How many it really goes for: what was asked, unless a Rebel made up its own mind. */
+    public int goal() { return active() && data().contains("goal") ? data().getInt("goal") : amount(); }
     public int delivered() { return data().getInt("sent"); }
     private Resource resource() { return ORES[Math.floorMod(data().getInt("ore"), ORES.length)]; }
     public Item icon() {
@@ -94,6 +96,7 @@ public final class BringOrder {
         bot.activity.add(event);
         d.remove("active");
         d.remove("return");
+        d.remove("goal");
         save(d);
         bot.setMode(Mode.FOLLOW);
         bot.getNavigation().stop();
@@ -116,6 +119,8 @@ public final class BringOrder {
                 d.putLong("origin", bot.blockPosition().asLong());
                 d.putString("dimension", bot.level().dimension().location().toString());
                 d.putUUID("owner", bot.getOwnerUUID());
+                int goal = bot.rebel().goal(amount());
+                if (goal != amount()) d.putInt("goal", goal);
                 d.putBoolean("active", true);
                 d.remove("return");
                 retry = 0;
@@ -155,13 +160,13 @@ public final class BringOrder {
     public void goBack() {
         if (!active() || returning()) return;
         CompoundTag d = data().copy();
-        bot.activity.add("returning", bot.getJob() == JobType.MINER ? icon() : null, Math.min(carried(), amount()));
+        bot.activity.add("returning", bot.getJob() == JobType.MINER ? icon() : null, Math.min(carried(), goal()));
         d.putBoolean("return", true);
         if (bot.level() instanceof ServerLevel level && bot.getOwnerUUID() != null) {
             var player = level.getServer().getPlayerList().getPlayer(bot.getOwnerUUID());
             if (player != null && player.level() == level && bot.distanceToSqr(player) > 16) {
                 Notice notice = new Notice();
-                int left = amount() - delivered();
+                int left = goal() - delivered();
                 for (int i = 0; i < bot.getUnlockedSlots() && left > 0; i++) {
                     ItemStack cargo = bot.storage().getItem(i);
                     if (!accepts(cargo)) continue;
@@ -203,7 +208,7 @@ public final class BringOrder {
         }
         bot.getNavigation().stop();
         var target = new PlayerMainInvWrapper(owner.getInventory());
-        int remaining = amount() - delivered();
+        int goal = goal(), remaining = goal - delivered();
         Notice notice = new Notice();
         for (int i = 0; i < bot.getUnlockedSlots() && remaining > 0; i++) {
             ItemStack cargo = bot.storage().getItem(i);
@@ -218,7 +223,7 @@ public final class BringOrder {
         }
         if (!notice.first.isEmpty()) {
             CompoundTag d = data().copy();
-            d.putInt("sent", amount() - remaining);
+            d.putInt("sent", goal - remaining);
             save(d);
             var online = level.getServer().getPlayerList().getPlayer(owner.getUUID());
             if (online != null) notice.send(online, true);
@@ -226,7 +231,10 @@ public final class BringOrder {
         if (remaining > 0 && carried() > 0) {
             bot.setStatus(Status.CHEST_FULL);
             retry = now + 40;
-        } else finish(remaining == 0 ? "complete" : "partial");
+        } else {
+            finish(delivered() >= amount() ? "complete" : "partial");
+            if (remaining == 0) bot.rebel().delivered(owner, amount(), delivered());
+        }
         return true;
     }
 }

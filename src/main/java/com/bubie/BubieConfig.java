@@ -21,6 +21,8 @@ public final class BubieConfig {
     public static final ModConfigSpec.IntValue HOME_RADIUS;
     public static final ModConfigSpec.BooleanValue ADVANCED_JOBS_NEED_CHIP;
 
+    public static final ModConfigSpec.IntValue REBEL_SLAP_CHANCE;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         MAX_PER_PLAYER = b.comment("How many Bubies each player can have placed in the world at once, on a dedicated server.")
@@ -53,6 +55,9 @@ public final class BubieConfig {
         ADVANCED_JOBS_NEED_CHIP = b.comment("The Miner, Builder, Courier and Guard jobs need a Program Chip installed.",
                         "Off: every job is open from the start. Packs can turn it on to pace progression.")
                 .define("advancedJobsNeedChip", false);
+        REBEL_SLAP_CHANCE = b.comment("Chance, in percent and once a minute, that a Bubie with the Rebel firmware slaps the owner it follows",
+                        "(half a heart, never when the owner is hurt or fighting). 0: never.")
+                .defineInRange("rebelSlapChance", 1, 0, 100);
         SPEC = b.build();
     }
 

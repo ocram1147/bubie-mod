@@ -59,7 +59,7 @@ public record RemoteRequest(UUID id, InteractionHand hand, int action, int value
                 }
                 case START -> {
                     if (!far && !order.active() && order.supported() && !bot.jobLocked()
-                            && bot.hasEnergy() && value == bot.getJob().ordinal()) order.edit(BringOrder.TOGGLE, 0);
+                            && bot.hasEnergy() && value == bot.getJob().ordinal()) bot.orders().edit(player, BringOrder.TOGGLE, 0);
                 }
                 case CANCEL -> { if (order.active()) order.cancel(); }
                 case BringOrder.QUANTITY, BringOrder.RESOURCE -> {

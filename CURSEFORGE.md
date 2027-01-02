@@ -73,7 +73,7 @@ Cargo is stored on a removable Hard Drive (18 slots) or SSD (36 slots). Pull the
 
 ## Edit my Bubie
 
-Change the casing, hoodie and screen-glow colors, pick from 18 eyes and 10 mouths, choose its **Firmware** personality (Curious, Cozy, Energetic or Shy), add a 3D outfit (**Santa, Elf, Maid, Starry Wizard, Astronaut, Kitty Hoodie, Starry Pajamas, Bathrobe, Scientist or a Creeper, Enderman, Bee, Axolotl or Frog kigurumi**) and a hat for every job, and give it a name. The inventory item is a little 3D copy of that exact Bubie.
+Change the casing, hoodie and screen-glow colors, pick from 18 eyes and 10 mouths, choose its **Firmware** personality (Curious, Cozy, Energetic, Shy or **Rebel**, who may refuse an order or bring you less than you asked), add a 3D outfit (**Santa, Elf, Maid, Starry Wizard, Astronaut, Kitty Hoodie, Starry Pajamas, Bathrobe, Scientist or a Creeper, Enderman, Bee, Axolotl or Frog kigurumi**) and a hat for every job, and give it a name. The inventory item is a little 3D copy of that exact Bubie.
 
 | | |
 |---|---|

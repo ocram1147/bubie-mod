@@ -199,6 +199,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     private int ownerCrouchCount;
     private long lastWaveBackTick = -1000;
     private long lastPetTick = -1000;
+    private final Rebel rebel = new Rebel(this);
     @Nullable
     private BubieEntity chatPartner;
     private int chatPhase;
@@ -584,6 +585,11 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         }
     }
 
+    /** What the Rebel firmware does; it does nothing under any other. */
+    public Rebel rebel() {
+        return rebel;
+    }
+
     public Personality getPersonality() {
         return Personality.byIndex(entityData.get(DATA_PERSONALITY));
     }
@@ -768,6 +774,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         lastPetTick = now;
         getLookControl().setLookAt(player, 30.0F, 30.0F);
         playGesture(Gesture.PETTED);
+        rebel.petted();
         if (getHealth() < getMaxHealth()) heal(getPersonality().petHeal);
         if (level() instanceof ServerLevel server) {
             server.playSound(null, blockPosition(), BubieSounds.PURR.get(), SoundSource.NEUTRAL,
@@ -961,6 +968,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         if (random.nextInt(chance) != 0) return;
         Gesture pick = switch (p) {
             case COZY -> random.nextBoolean() ? Gesture.STRETCH : Gesture.LOOK_AROUND;
+            case REBEL -> random.nextInt(3) == 0 ? Gesture.LOOK_AROUND : Gesture.SULK;
             case ENERGETIC -> random.nextInt(3) == 0 ? Gesture.CELEBRATE : Gesture.LOOK_AROUND;
             default -> Gesture.LOOK_AROUND;
         };
@@ -1508,6 +1516,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
         }
         if (bootTicks > 0 && --bootTicks == 0) entityData.set(DATA_BOOTING, false);
         fidget();
+        rebel.tick();
         tickShiftGreeting();
         tickEnvironment();
         tickChat();

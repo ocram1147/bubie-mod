@@ -299,6 +299,44 @@ public final class ShotDirector {
         add(20, () -> Minecraft.getInstance().stop());
     }
 
+    /** -PrebelShots: the Rebel's gestures and the Firmware tab. */
+    private static final boolean REBEL_ONLY = System.getProperty("bubie.rebelshots") != null;
+
+    private static void rebelSteps(Minecraft mc) {
+        add(200, () -> server(ShotDirector::flatten));
+        add(40, () -> server(p -> {
+            cmd(p, "time set 6000");
+            BubieEntity b = spawn(p, 0, 0, 0);
+            b.setPersonality(com.bubie.entity.Personality.REBEL);
+            b.setNoAi(true);
+        }));
+        add(20, () -> mc.options.hideGui = true);
+        for (var gesture : new com.bubie.entity.Gesture[]{com.bubie.entity.Gesture.REFUSE, com.bubie.entity.Gesture.SULK}) {
+            add(5, () -> server(p -> closeUp(p, 0, 0)));
+            add(30, () -> server(p -> bubieAt(p, 0, 0).playGesture(gesture)));
+            for (int i = 0; i < 3; i++) {
+                String name = "rebel_" + gesture.name().toLowerCase() + "_" + i;
+                add(6, () -> shot(name));
+            }
+        }
+        add(30, () -> mc.options.hideGui = false);
+        add(5, () -> mc.level.getEntitiesOfClass(BubieEntity.class, new AABB(at(0, 0, 0)).inflate(1)).stream().findFirst().ifPresent(b -> {
+            LookScreen editor = new LookScreen(null, b);
+            mc.setScreen(editor);
+            editor.selectTab(2);
+        }));
+        for (String lang : new String[]{"en_us", "pt_br", "es_es"}) {
+            add(5, () -> {
+                mc.getLanguageManager().setSelected(lang);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+            });
+            add(20, () -> shot("rebel_tab_" + lang));
+        }
+        add(20, () -> mc.getLanguageManager().setSelected("en_us"));
+        add(5, () -> LOG.info("shots done"));
+        add(5, () -> Minecraft.getInstance().stop());
+    }
+
     /** -PcaveShots: "Show in world" from a cave with another one under it, and an area that reaches down to both. */
     private static final boolean CAVE_ONLY = System.getProperty("bubie.caveshots") != null;
 
@@ -620,6 +658,10 @@ public final class ShotDirector {
         }));
         if (DJ_ONLY) {
             djSteps(mc);
+            return;
+        }
+        if (REBEL_ONLY) {
+            rebelSteps(mc);
             return;
         }
         if (CAVE_ONLY) {

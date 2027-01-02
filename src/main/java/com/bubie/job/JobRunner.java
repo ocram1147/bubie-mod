@@ -513,7 +513,7 @@ public class JobRunner {
 
     private void seek() {
         BringOrder bring = bubie.orders().bring;
-        if (bring.active() && (bring.carried() >= bring.amount() || !bubie.hasFreeSlot())) {
+        if (bring.active() && (bring.carried() >= bring.goal() || !bubie.hasFreeSlot())) {
             bring.goBack();
             return;
         }
