@@ -160,6 +160,8 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     private int moodTicks;
     /** Shows this Bubie's area to its owner for a while ("Show in world" in the menu); client only. */
     public long previewUntil;
+    /** In the "Show in world" view of a cave it glows, so it is never lost behind the rock; client only. */
+    public boolean viewOutline;
     /** While the look editor is open, the look being tried on; client only. */
     @Nullable
     public Look previewLook;
@@ -1449,6 +1451,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     @Override
     public boolean isCurrentlyGlowing() {
         if (level().isClientSide()) {
+            if (viewOutline) return true;
             UUID who = highlightFor;
             if (who != null && who.equals(getOwnerUUID())) {
                 Player player = level().getPlayerByUUID(who);

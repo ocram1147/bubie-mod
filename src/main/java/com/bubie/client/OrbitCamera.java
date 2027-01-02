@@ -16,6 +16,8 @@ import net.minecraft.world.entity.Marker;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -37,6 +39,9 @@ import javax.annotation.Nullable;
  * and Station, and comes back. Like {@link BubieCam} it borrows the game's camera entity (a client-only Marker that is
  * never added to the world), so it costs the server nothing and works with Sodium and shaders. The pose is set every
  * frame from a continuous clock, so the motion is smooth at any frame rate.
+ * <p>
+ * Underground there is no room to orbit, so the view is a cutaway: it turns around the Bubie and the camera goes
+ * through the rock, which the game does not draw from the inside, leaving the cave open like a doll's house.
  */
 @EventBusSubscriber(modid = Bubie.MOD_ID, value = Dist.CLIENT)
 public final class OrbitCamera {
@@ -48,6 +53,11 @@ public final class OrbitCamera {
     private static final float ORBIT_DEGREES_PER_SECOND = 6.0F, MIN_PITCH = 10.0F, MAX_PITCH = 80.0F, START_PITCH = 35.0F;
     /** Within this distance of the player's eyes the player's own body is hidden (the camera would be inside it). */
     private static final double HIDE_PLAYER_WITHIN = 1.1;
+    /** With no sky light and this much above its head, the Bubie is in a cave and not just in a cellar. */
+    private static final int CAVE_DEPTH = 8;
+    /** The closest the wheel goes; how far a cutaway starts, and how far it may zoom out at least (it must not map the caves all around). */
+    private static final float MIN_RADIUS = 4.0F;
+    private static final double CUTAWAY_START = 12.0, CUTAWAY_MAX = 24.0;
 
     /** A Marker whose eye height is the player's, so the game's camera does not ease its height when it switches. */
     private static final class Eye extends Marker {
@@ -76,6 +86,10 @@ public final class OrbitCamera {
     private static Vec3 focus = Vec3.ZERO;
     private static float yaw, pitch, radius, maxRadius;
     private static boolean userMoved;
+    /** Underground: the camera ignores walls, and {@code wasSmartCull} is the game's culling to give back. */
+    private static boolean cutaway, wasSmartCull;
+    /** A cutaway's distance this frame: it eases towards the room there is, so turning past a tunnel does not jump. */
+    private static float shownRadius;
     private static long phaseStart, lastFrame;
     /** Where the camera is and looks this frame (the eye, not the Marker's feet). */
     private static Vec3 pos = Vec3.ZERO;
@@ -138,14 +152,18 @@ public final class OrbitCamera {
         if (area != null) box = box.minmax(area.box());
         if (target.getChest() != null) box = box.minmax(new AABB(target.getChest()));
         if (target.getHome() != null) box = box.minmax(new AABB(target.getHome()));
-        focus = clearOfBlocks(mc.level, box.getCenter());
+        cutaway = underground(mc.level, target);
+        // the middle of an area is often in another cave, or in the rock between two: stay with the Bubie
+        focus = cutaway ? target.getEyePosition() : clearOfBlocks(mc.level, box.getCenter());
 
         double reach = mc.options.getEffectiveRenderDistance() * 16 * 0.6;
         maxRadius = (float) Math.max(10.0, reach);
         double diagonal = Math.sqrt(box.getXsize() * box.getXsize() + box.getYsize() * box.getYsize() + box.getZsize() * box.getZsize());
-        radius = (float) Mth.clamp(diagonal * 0.9, 8.0, maxRadius);
+        if (cutaway) maxRadius = (float) Math.min(maxRadius, Math.max(CUTAWAY_MAX, diagonal * 1.2));
+        radius = (float) Mth.clamp(cutaway ? Math.min(CUTAWAY_START, diagonal * 0.9) : diagonal * 0.9, 8.0, maxRadius);
         yaw = player.getYRot();
         pitch = START_PITCH;
+        shownRadius = cutaway ? cutawayRoom(mc.level) : radius;
         userMoved = false;
 
         fromPos = player.getEyePosition();
@@ -162,6 +180,9 @@ public final class OrbitCamera {
         wasCameraType = mc.options.getCameraType();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
         mc.setCameraEntity(eye);
+        wasSmartCull = mc.smartCull;
+        if (cutaway) mc.smartCull = false; // from inside the rock nothing would be "visible"
+        target.viewOutline = cutaway;
         startHealth = player.getHealth();
         target.previewUntil = Long.MAX_VALUE;
         hovered = null;
@@ -194,6 +215,9 @@ public final class OrbitCamera {
         if (wasCameraType != null) mc.options.setCameraType(wasCameraType);
         wasCameraType = null;
         if (mc.player != null) mc.setCameraEntity(mc.player);
+        if (cutaway) mc.smartCull = wasSmartCull;
+        cutaway = false;
+        if (bubie != null) bubie.viewOutline = false;
         if (bubie != null && mc.level != null) bubie.previewUntil = mc.level.getGameTime() + 60;
         bubie = null;
         eye = null;
@@ -217,7 +241,9 @@ public final class OrbitCamera {
 
     public static void zoom(double scroll) {
         if (phase != Phase.ORBIT && phase != Phase.OUT) return;
-        radius = (float) Mth.clamp(radius * (1.0 - scroll * 0.1), 4.0, maxRadius);
+        // against a wall the camera is closer than asked: the wheel goes on from where it is, so every notch shows
+        double from = phase == Phase.ORBIT ? Math.min(radius, Math.max(MIN_RADIUS, pos.distanceTo(focus))) : radius;
+        radius = (float) Mth.clamp(from * (1.0 - scroll * 0.1), MIN_RADIUS, maxRadius);
         userMoved = true;
     }
 
@@ -238,7 +264,9 @@ public final class OrbitCamera {
         Vec3 up = right.cross(forward).normalize();
         Vec3 dir = forward.add(right.scale(ndcX * tan * aspect)).add(up.scale(ndcY * tan)).normalize();
         Vec3 end = pos.add(dir.scale(Math.max(32.0, radius * 3.0)));
-        BlockHitResult hit = mc.level.clip(new ClipContext(pos, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, eye));
+        Vec3 from = cutaway ? outOfRock(mc.level, pos, dir, pos.distanceTo(end)) : pos;
+        if (from == null) return;
+        BlockHitResult hit = mc.level.clip(new ClipContext(from, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, eye));
         if (hit.getType() != HitResult.Type.BLOCK) return;
         BlockPos at = hit.getBlockPos();
         hovered = at;
@@ -265,6 +293,7 @@ public final class OrbitCamera {
         double dt = Math.min(0.1, (now - lastFrame) / 1.0E9);
         lastFrame = now;
         double elapsed = (now - phaseStart) / 1.0E9;
+        if (cutaway) shownRadius += (float) ((cutawayRoom(mc.level) - shownRadius) * Math.min(1.0, dt * 8.0));
 
         switch (phase) {
             case OUT -> {
@@ -304,14 +333,47 @@ public final class OrbitCamera {
 
     /** The orbit point for the current yaw, pitch and radius, pulled in front of any block between it and the focus. */
     private static Vec3 orbitPos() {
-        Vec3 want = focus.subtract(Vec3.directionFromRotation(pitch, yaw).scale(radius));
+        Vec3 want = focus.subtract(Vec3.directionFromRotation(pitch, yaw).scale(cutaway ? shownRadius : radius));
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || eye == null) return want;
+        if (cutaway || mc.level == null || eye == null) return want;
         BlockHitResult hit = mc.level.clip(new ClipContext(focus, want, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, eye));
         if (hit.getType() != HitResult.Type.BLOCK) return want;
         Vec3 back = hit.getLocation().subtract(focus);
         double length = back.length();
         return length < 1.0 ? focus : focus.add(back.scale((length - 0.5) / length));
+    }
+
+    /**
+     * How far back a cutaway can go: through the rock, but not out into the next open space (another cave, the surface),
+     * whose floor would cover the one on show.
+     */
+    private static float cutawayRoom(Level level) {
+        Vec3 back = Vec3.directionFromRotation(pitch, yaw).scale(-1.0);
+        boolean rock = false;
+        for (float d = 0.0F; d < radius; d += 0.25F) {
+            BlockPos at = BlockPos.containing(focus.add(back.scale(d)));
+            boolean solid = level.getBlockState(at).isSolidRender(level, at);
+            if (rock && !solid && d > MIN_RADIUS) return Math.max(MIN_RADIUS, d - 0.5F);
+            rock = solid;
+        }
+        return radius;
+    }
+
+    private static boolean underground(Level level, BubieEntity target) {
+        BlockPos head = BlockPos.containing(target.getEyePosition());
+        return level.getBrightness(LightLayer.SKY, head) == 0
+                && level.getHeight(Heightmap.Types.MOTION_BLOCKING, head.getX(), head.getZ()) - head.getY() > CAVE_DEPTH;
+    }
+
+    /** Where a ray that starts inside the rock first comes out of it: what is on show in a cutaway. Null if it never does. */
+    @Nullable
+    private static Vec3 outOfRock(Level level, Vec3 from, Vec3 dir, double length) {
+        for (double d = 0; d < length; d += 0.1) {
+            Vec3 p = from.add(dir.scale(d));
+            BlockPos at = BlockPos.containing(p);
+            if (!level.getBlockState(at).isSolidRender(level, at)) return p;
+        }
+        return null;
     }
 
     /** Moves the focus up out of solid ground (the middle of a quarry's box is often underground). */

@@ -222,7 +222,7 @@ public final class TrailerDirector {
 
     private static void depth(int delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof WorldViewScreen view) view.mouseScrolled(0, 0, 0, delta);
+        if (mc.screen instanceof WorldViewScreen view) view.changeDepth((int) Math.signum(delta));
     }
 
     private static void openLookEditor() {

@@ -20,8 +20,8 @@ import java.util.List;
 
 /**
  * "Show in world": the camera leaves the player's head and orbits the Bubie's area ({@link OrbitCamera}). Dragging
- * turns it, Ctrl + wheel zooms, a click on a chest or a Bubie Station makes it the Bubie's chest or home, Shift + drag
- * on the ground draws a new work area ({@link AreaDraft}) whose depth the wheel sets (or the corner's - and +), and Esc
+ * turns it, the wheel zooms, a click on a chest or a Bubie Station makes it the Bubie's chest or home, Shift + drag
+ * on the ground draws a new work area ({@link AreaDraft}) whose depth Shift + wheel sets (or the corner's - and +), and Esc
  * flies back. Drawn over the live world, in the same CRT viewfinder as the Bubie Cam.
  */
 public class WorldViewScreen extends Screen {
@@ -266,13 +266,13 @@ public class WorldViewScreen extends Screen {
     }
 
     /**
-     * The wheel sets the depth (or height) of the area, whenever there is one whose depth can change; Ctrl + wheel
-     * zooms. Without such an area the plain wheel zooms too.
+     * The wheel always zooms. With Shift, the key that draws the area (or while drawing it), it sets the area's depth or
+     * height instead, when there is one to change.
      */
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
         double amount = scrollY != 0 ? scrollY : scrollX;
-        if (!hasControlDown() && AreaDraft.exists() && AreaDraft.editable()) {
+        if ((hasShiftDown() || press == Press.AREA) && AreaDraft.exists() && AreaDraft.editable()) {
             changeDepth(amount > 0 ? 1 : amount < 0 ? -1 : 0);
         } else {
             OrbitCamera.zoom(amount);
@@ -280,7 +280,7 @@ public class WorldViewScreen extends Screen {
         return true;
     }
 
-    private void changeDepth(int delta) {
+    void changeDepth(int delta) {
         if (delta == 0 || !AreaDraft.step(delta)) return;
         OrbitCamera.hold();
         // while drawing, letting go of the button sends it; otherwise it goes once the wheel rests

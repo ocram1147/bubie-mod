@@ -299,6 +299,51 @@ public final class ShotDirector {
         add(20, () -> Minecraft.getInstance().stop());
     }
 
+    /** -PcaveShots: "Show in world" from a cave with another one under it, and an area that reaches down to both. */
+    private static final boolean CAVE_ONLY = System.getProperty("bubie.caveshots") != null;
+
+    private static void caveSteps(Minecraft mc) {
+        add(200, () -> server(ShotDirector::flatten));
+        add(40, () -> server(p -> {
+            ServerLevel level = p.serverLevel();
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (int x = -16; x <= 16; x++) for (int z = -16; z <= 16; z++) for (int y = -48; y <= -5; y++) {
+                boolean upper = y >= -20 && y < -16 && Math.abs(x) <= 6 && Math.abs(z) <= 5;
+                boolean lower = y >= -38 && y < -33 && Math.abs(x) <= 8 && Math.abs(z) <= 4;
+                level.setBlock(m.set(cx + x, g + y, cz + z), (upper || lower ? Blocks.AIR : Blocks.DEEPSLATE).defaultBlockState(), 2);
+            }
+            for (int[] t : new int[][]{{-5, -4}, {5, 4}, {0, 4}}) level.setBlockAndUpdate(at(t[0], -20, t[1]), Blocks.TORCH.defaultBlockState());
+            level.setBlockAndUpdate(at(4, -20, -2), Blocks.CHEST.defaultBlockState());
+            cmd(p, "gamemode creative");
+            shotBubie = spawn(p, 0, 0, 0);
+            shotBubie.moveTo(cx + 0.5, g - 20, cz + 0.5, 0, 0);
+            shotBubie.setJob(JobType.MINER);
+            shotBubie.setChest(at(4, -20, -2));
+            shotBubie.setArea(WorkArea.of(at(1, -44, 1), at(2, -17, 2)));
+            shotBubie.setMode(Mode.STAY);
+            look(p, cx + 3.5, g - 20, cz + 3.5, cx + 0.5, g - 19, cz + 0.5);
+        }));
+        add(60, () -> shot("cave_before"));
+        add(5, () -> mc.level.getEntitiesOfClass(BubieEntity.class, new AABB(at(0, -20, 0)).inflate(3)).stream().findFirst()
+                .ifPresent(b -> mc.setScreen(new WorldViewScreen(b, 32))));
+        add(60, () -> shot("cave_view"));
+        add(5, () -> {
+            for (int i = 0; i < 20; i++) OrbitCamera.zoom(-1);
+        });
+        add(20, () -> shot("cave_out"));
+        add(5, () -> {
+            for (int i = 0; i < 30; i++) OrbitCamera.zoom(1);
+        });
+        add(20, () -> shot("cave_in"));
+        add(5, OrbitCamera::leave);
+        add(40, () -> {
+            LOG.info("smartCull given back: {}", mc.smartCull);
+            shot("cave_after");
+        });
+        add(20, () -> LOG.info("shots done"));
+        add(20, () -> Minecraft.getInstance().stop());
+    }
+
     /** -PhatShots: the profession hats and the Dummy's log only. */
     private static final boolean HATS_ONLY = System.getProperty("bubie.hatshots") != null;
     private static final JobType[] HAT_JOBS = {JobType.FARMER, JobType.RANCHER, JobType.MINER, JobType.BUILDER,
@@ -575,6 +620,10 @@ public final class ShotDirector {
         }));
         if (DJ_ONLY) {
             djSteps(mc);
+            return;
+        }
+        if (CAVE_ONLY) {
+            caveSteps(mc);
             return;
         }
         if (OUTFITS_ONLY) {

@@ -54,6 +54,8 @@ neoForge {
             if (project.hasProperty('hatShots')) systemProperty 'bubie.hatshots', project.property('hatShots').toString()
             // -PoutfitShots=all: only the outfits, from three sides, and the editor's list
             if (project.hasProperty('outfitShots')) systemProperty 'bubie.outfitshots', project.property('outfitShots').toString()
+            // -PcaveShots: only the "Show in world" view from a cave
+            if (project.hasProperty('caveShots')) systemProperty 'bubie.caveshots', project.property('caveShots').toString()
             // -PanimShots: only the gestures and job swings, as frame sequences (DEMO)
             if (project.hasProperty('animShots')) systemProperty 'bubie.animshots', project.property('animShots').toString()
             jvmArgument '-da'
