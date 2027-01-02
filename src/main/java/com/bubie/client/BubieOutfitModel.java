@@ -4,6 +4,8 @@ import com.bubie.Bubie;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.Outfit;
 import com.bubie.entity.OutfitSet;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -12,6 +14,10 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 
 /**
@@ -39,6 +45,9 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
     private final ModelPart pithHelmet, explorerScarf, explorerScarfTail, explorerPack, explorerLantern;
     private final ModelPart mummyWraps, mummyStrip, mummyCollar, mummyTail;
     private final ModelPart tricorn, parrot, parrotHead, parrotWingLeft, parrotWingRight, pirateSash, pirateSashTail, pirateCoat, cutlass;
+    private final ModelPart diverHelmet, diverCollar, diverTanks;
+    private final ModelPart ninjaHood, ninjaTailShort, ninjaTailLong, ninjaScarf, shuriken;
+    private final ModelPart wardenHorns, wardenHornLeft, wardenHornRight, wardenRibs, wardenSoul;
 
     public BubieOutfitModel(ModelPart root) {
         this.root = root;
@@ -107,6 +116,19 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         pirateSashTail = pirateSash.getChild("tail");
         pirateCoat = torso.getChild("pirate_coat");
         cutlass = torso.getChild("cutlass");
+        diverHelmet = head.getChild("diver_helmet");
+        diverCollar = torso.getChild("diver_collar");
+        diverTanks = torso.getChild("diver_tanks");
+        ninjaHood = head.getChild("ninja_hood");
+        ninjaTailShort = ninjaHood.getChild("tail_short");
+        ninjaTailLong = ninjaHood.getChild("tail_long");
+        ninjaScarf = torso.getChild("ninja_scarf");
+        shuriken = torso.getChild("shuriken");
+        wardenHorns = kiguHood.getChild("warden_horns");
+        wardenHornLeft = wardenHorns.getChild("left");
+        wardenHornRight = wardenHorns.getChild("right");
+        wardenRibs = torso.getChild("warden_ribs");
+        wardenSoul = wardenRibs.getChild("soul");
     }
 
     public static LayerDefinition createLayer() {
@@ -221,6 +243,9 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         explorer(head, torso);
         mummy(head, torso);
         pirate(head, torso);
+        diver(head, torso);
+        ninja(head, torso);
+        warden(head.getChild("kigu_hood"), torso);
         return LayerDefinition.create(mesh, 64, 64);
     }
 
@@ -369,6 +394,43 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         box(sword, "hilt", 46, 39, -0.5F, -4.0F, -0.5F, 1, 2, 1);
     }
 
+    private static void diver(PartDefinition head, PartDefinition torso) {
+        // a brass helmet around the monitor: the screen is its window
+        PartDefinition helmet = box(head, "diver_helmet", 0, 0, -6.5F, -8.5F, -4.5F, 13, 9, 9);
+        box(helmet, "dome", 0, 18, -4.5F, -10.2F, -3.5F, 9, 2, 7);
+        box(helmet, "valve", 32, 18, -1.5F, -11.2F, -1.5F, 3, 1, 3);
+        box(helmet, "port_right", 0, 27, -7.3F, -6.0F, -1.5F, 1, 4, 4);
+        box(helmet, "port_left", 10, 27, 6.3F, -6.0F, -1.5F, 1, 4, 4);
+        box(helmet, "tube", 20, 27, -4.5F, -7.5F, 4.5F, 9, 7, 3);
+        box(torso, "diver_collar", 0, 37, -3.5F, -4.8F, -2.5F, 7, 1, 5);
+        PartDefinition tanks = group(torso, "diver_tanks");
+        box(tanks, "left", 24, 37, 0.1F, -4.4F, 2.0F, 2, 4, 2);
+        box(tanks, "right", 32, 37, -2.1F, -4.4F, 2.0F, 2, 4, 2);
+    }
+
+    private static void ninja(PartDefinition head, PartDefinition torso) {
+        PartDefinition hood = box(head, "ninja_hood", 0, 0, -6.5F, -8.5F, -4.5F, 13, 9, 9);
+        box(hood, "band", 0, 18, -7.0F, -8.4F, -5.0F, 14, 1, 10);
+        box(hood, "plate", 48, 18, -2.0F, -8.9F, -5.6F, 4, 2, 1);
+        box(hood, "tube", 18, 29, -4.5F, -7.5F, 4.5F, 9, 7, 3);
+        box(hood, "knot", 12, 29, 6.6F, -8.9F, 1.5F, 1, 2, 2);
+        box(hood, "tail_short", 0, 29, 0.0F, 0.0F, 0.0F, 1, 1, 4, PartPose.offsetAndRotation(7.0F, -8.2F, 3.0F, -0.5F, 0.25F, 0.0F));
+        box(hood, "tail_long", 0, 34, 0.0F, 0.0F, 0.0F, 1, 1, 6, PartPose.offsetAndRotation(7.0F, -8.0F, 3.0F, -0.15F, 0.45F, 0.0F));
+        box(torso, "ninja_scarf", 0, 42, -3.5F, -4.8F, -2.5F, 7, 1, 5);
+        box(torso, "shuriken", 24, 42, -2.5F, -2.5F, 0.0F, 5, 5, 1, PartPose.offset(0.0F, -2.2F, 2.2F));
+    }
+
+    /** The warden wears the mobs' hood, with horns that beat like a heart and a soul glowing between its ribs. */
+    private static void warden(PartDefinition hood, PartDefinition torso) {
+        PartDefinition horns = group(hood, "warden_horns");
+        PartDefinition left = box(horns, "left", 10, 42, 0.0F, -3.0F, -0.5F, 4, 4, 1, PartPose.offsetAndRotation(5.3F, -10.5F, -0.5F, 0.0F, 0.0F, -0.2F));
+        box(left, "tip", 28, 42, 2.0F, -6.0F, -0.5F, 3, 3, 1);
+        PartDefinition right = box(horns, "right", 0, 42, -4.0F, -3.0F, -0.5F, 4, 4, 1, PartPose.offsetAndRotation(-5.3F, -10.5F, -0.5F, 0.0F, 0.0F, 0.2F));
+        box(right, "tip", 20, 42, -5.0F, -6.0F, -0.5F, 3, 3, 1);
+        PartDefinition ribs = box(torso, "warden_ribs", 36, 42, -2.5F, -4.3F, -2.7F, 5, 3, 1);
+        box(ribs, "soul", 48, 42, -1.0F, -3.8F, -2.8F, 2, 2, 1);
+    }
+
     @Override
     public ModelPart root() {
         return root;
@@ -386,11 +448,15 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
      * {@code bareHead} the outfit's head pieces stay hidden, so a job hat can sit there instead; its body pieces stay.
      */
     public void setup(BubieEntity bubie, float limbSwingAmount, float ageInTicks, boolean bareHead) {
+        setup(bubie.getLook().outfitType(), bubie.getId(), limbSwingAmount, ageInTicks, bareHead);
+    }
+
+    /** The same without an entity, for the Bubie on a player's back; {@code id} only keeps two of them out of step. */
+    void setup(Outfit outfit, int id, float limbSwingAmount, float ageInTicks, boolean bareHead) {
         root.getAllParts().forEach(part -> {
             part.resetPose();
             part.skipDraw = false;
         });
-        Outfit outfit = bubie.getLook().outfitType();
         santaHat.visible = outfit == Outfit.SANTA && !bareHead;
         elfHat.visible = outfit == Outfit.ELF && !bareHead;
         elfCollar.visible = outfit == Outfit.ELF;
@@ -406,7 +472,7 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         nightcap.visible = outfit == Outfit.PAJAMA && !bareHead;
         sleepMask.visible = outfit == Outfit.ROBE && !bareHead;
         robeCollar.visible = robeHem.visible = robeBow.visible = outfit == Outfit.ROBE;
-        kiguHood.visible = outfit.set() == OutfitSet.KIGURUMI && !bareHead;
+        kiguHood.visible = (outfit.set() == OutfitSet.KIGURUMI || outfit == Outfit.WARDEN) && !bareHead;
         kiguCrown.visible = outfit != Outfit.FROG;
         enderBlock.visible = outfit == Outfit.ENDERMAN;
         beeAntennae.visible = beeWings.visible = beeStinger.visible = outfit == Outfit.BEE;
@@ -420,6 +486,11 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         mummyCollar.visible = mummyTail.visible = outfit == Outfit.MUMMY;
         tricorn.visible = outfit == Outfit.PIRATE && !bareHead;
         pirateSash.visible = pirateCoat.visible = cutlass.visible = outfit == Outfit.PIRATE;
+        diverHelmet.visible = outfit == Outfit.DIVER && !bareHead;
+        diverCollar.visible = diverTanks.visible = outfit == Outfit.DIVER;
+        ninjaHood.visible = outfit == Outfit.NINJA && !bareHead;
+        ninjaScarf.visible = shuriken.visible = outfit == Outfit.NINJA;
+        wardenHorns.visible = wardenRibs.visible = outfit == Outfit.WARDEN;
         float walk = Math.min(1.0F, limbSwingAmount * 1.4F);
         float sway = Mth.sin(ageInTicks * 0.12F) * 0.07F + Mth.cos(ageInTicks * 0.40F) * 0.05F * walk;
         if (outfit == Outfit.SANTA) {
@@ -440,7 +511,7 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         } else if (outfit == Outfit.CAT) {
             catTail.yRot = Mth.sin(ageInTicks * (0.16F + walk * 0.25F)) * (0.28F + walk * 0.22F);
             // cute occasional ear twitch
-            float earCycle = (ageInTicks + bubie.getId() * 17.0F) % 120.0F;
+            float earCycle = (ageInTicks + id * 17.0F) % 120.0F;
             if (earCycle < 8.0F) {
                 catEarRight.zRot = Mth.sin(earCycle * 0.8F) * 0.22F;
             }
@@ -471,20 +542,42 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         } else if (outfit == Outfit.PIRATE) {
             pirateSashTail.xRot = -Math.abs(sway) * 2.0F;
             // it keeps watch: a look to one side, a look to the other, and a flap now and then
-            float watch = (ageInTicks + bubie.getId() * 31.0F) % 160.0F;
+            float watch = (ageInTicks + id * 31.0F) % 160.0F;
             parrotHead.yRot = watch < 50.0F ? 0.0F : watch < 90.0F ? 0.7F : watch < 130.0F ? -0.7F : 0.0F;
             float flap = watch > 140.0F ? Math.abs(Mth.sin((watch - 140.0F) * 0.9F)) * 1.1F : walk * Math.abs(sway) * 4.0F;
             parrotWingLeft.zRot = -flap;
             parrotWingRight.zRot = flap;
+        } else if (outfit == Outfit.NINJA) {
+            // the headband flies behind it as it runs
+            ninjaTailLong.yRot = 0.45F - 0.3F * walk + sway * 2.0F;
+            ninjaTailLong.xRot = -0.35F + 0.35F * walk + sway;
+            ninjaTailShort.yRot = 0.25F - 0.1F * walk - sway * 1.6F;
+            ninjaTailShort.xRot = -0.7F + 0.5F * walk - sway;
+            shuriken.zRot = ageInTicks * 0.02F + limbSwingAmount;
+        } else if (outfit == Outfit.WARDEN) {
+            float beat = heartbeat(ageInTicks);
+            wardenHornLeft.zRot = -0.2F + beat * 0.16F;
+            wardenHornRight.zRot = 0.2F - beat * 0.16F;
         }
     }
 
-    /** What shines in the dark, left alone on show to be drawn again at full brightness; false when nothing does. */
-    boolean glowOnly(Outfit outfit) {
-        if (outfit != Outfit.EXPLORER) return false;
-        pithHelmet.visible = explorerScarf.visible = false;
-        explorerPack.getAllParts().forEach(part -> part.skipDraw = part != explorerLantern);
-        return true;
+    /** The warden's heart, 0 to 1: two quick beats, then a rest. */
+    private static float heartbeat(float ageInTicks) {
+        float t = ageInTicks % 40.0F;
+        return t < 8.0F ? Mth.sin(t / 8.0F * Mth.PI) : t >= 11.0F && t < 19.0F ? 0.7F * Mth.sin((t - 11.0F) / 8.0F * Mth.PI) : 0.0F;
+    }
+
+    /** Draws the worn outfit as {@link #setup} left it, then whatever shines in the dark again on top. */
+    void render(PoseStack pose, MultiBufferSource buffers, int light, Outfit outfit, float ageInTicks) {
+        VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(outfit.texture3d()));
+        renderToBuffer(pose, buffer, light, OverlayTexture.NO_OVERLAY);
+        if (outfit != Outfit.EXPLORER && outfit != Outfit.WARDEN) return;
+        int glow = outfit == Outfit.EXPLORER ? LightTexture.FULL_BRIGHT : LightTexture.pack(
+                Math.max(LightTexture.block(light), 6 + Math.round(9 * heartbeat(ageInTicks))), LightTexture.sky(light));
+        root.getAllParts().forEach(part -> part.skipDraw = true);
+        explorerLantern.skipDraw = wardenSoul.skipDraw = false;
+        wardenHornLeft.getChild("tip").skipDraw = wardenHornRight.getChild("tip").skipDraw = false;
+        renderToBuffer(pose, buffer, glow, OverlayTexture.NO_OVERLAY);
     }
 
     ModelPart head() {

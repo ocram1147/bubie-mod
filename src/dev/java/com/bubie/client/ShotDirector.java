@@ -348,7 +348,38 @@ public final class ShotDirector {
         add(5, () -> hoverGui(mc, mc.screen.width / 2.0 - 72, mc.screen.height / 2.0 + 67));
         add(30, () -> shot("outfit_abandoned_item"));
         add(5, () -> hoverGui(mc, mc.screen.width / 2.0 + 72, mc.screen.height / 2.0 + 67));
-        add(30, () -> shot("outfit_vanilla_item"));
+        // carried: the outfit goes along on the player's back
+        for (String id : new String[]{"diver", "pirate", "warden"}) {
+            add(5, () -> {
+                mc.setScreen(null);
+                mc.options.hideGui = true;
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                server(p -> {
+                    var tag = new net.minecraft.nbt.CompoundTag();
+                    tag.put("Look", com.bubie.entity.Look.DEFAULT.withOutfit(com.bubie.entity.Outfit.byId(id)).save());
+                    tag.putInt("Energy", 1000);
+                    p.setData(com.bubie.entity.BubieBackpack.ATTACHMENT, tag);
+                    com.bubie.entity.BubieBackpack.syncToAll(p, com.bubie.entity.Face.IDLE);
+                    p.setXRot(10);
+                });
+            });
+            add(20, () -> shot("outfit_carried_" + id));
+        }
+        for (String lang : new String[]{"en_us", "pt_br", "es_es"}) {
+            add(5, () -> {
+                mc.options.hideGui = false;
+                mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                mc.getLanguageManager().setSelected(lang);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+                mc.level.getEntitiesOfClass(BubieEntity.class, mc.player.getBoundingBox().inflate(16)).stream().findFirst().ifPresent(b -> {
+                    LookScreen editor = new LookScreen(null, b);
+                    mc.setScreen(editor);
+                    editor.selectTab(2);
+                });
+            });
+            add(20, () -> shot("firmware_buff_" + lang));
+        }
+        add(5, () -> mc.getLanguageManager().setSelected("en_us"));
         add(20, () -> LOG.info("shots done"));
         add(20, () -> Minecraft.getInstance().stop());
     }

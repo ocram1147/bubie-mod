@@ -631,6 +631,7 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
      * - idle timer for the CRT screensaver (wakes immediately if a player approaches closely).
      */
     private void tickClientMotion() {
+        outfitParticles();
         prevHeadLagX = headLagX;
         prevHeadLagZ = headLagZ;
         prevLandSquash = landSquash;
@@ -1477,6 +1478,48 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     /** Only the performance test's own Bubies are timed. */
     public boolean profiled;
 
+    /** What the Pirate's parrot is about to repeat, and when. */
+    @Nullable
+    private SoundEvent parrotSound;
+    private int parrotAt;
+
+    @Override
+    public void playSound(SoundEvent sound, float volume, float pitch) {
+        super.playSound(sound, volume, pitch);
+        if (!level().isClientSide && getSavedLook().outfitType() == Outfit.PIRATE
+                && (sound == BubieSounds.CHIRP_IDLE.get() || sound == BubieSounds.CHIRP_HAPPY.get())) {
+            parrotSound = sound;
+            parrotAt = tickCount + 14;
+        }
+    }
+
+    /** Client: a little of where each found outfit came from. */
+    private void outfitParticles() {
+        Outfit outfit = getLook().outfitType();
+        if (outfit.set() != OutfitSet.EXPLORATION || isInvisible()) return;
+        if (outfit == Outfit.DIVER) {
+            if (isUnderWater() && random.nextInt(6) == 0) {
+                level().addParticle(ParticleTypes.BUBBLE, getRandomX(0.3), getY() + 1.1, getRandomZ(0.3), 0, 0.12, 0);
+            } else if (!isInWater() && random.nextInt(70) == 0) {
+                level().addParticle(ParticleTypes.BUBBLE_POP, getRandomX(0.3), getY() + 1.15, getRandomZ(0.3), 0, 0.03, 0);
+            }
+        } else if (outfit == Outfit.MUMMY) {
+            boolean walking = walkAnimation.speed() > 0.1F;
+            if (random.nextInt(walking ? 5 : 60) == 0) {
+                level().addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.FALLING_DUST,
+                        net.minecraft.world.level.block.Blocks.SAND.defaultBlockState()), getRandomX(0.5), getY() + 0.5, getRandomZ(0.5), 0, 0, 0);
+            }
+        } else if (outfit == Outfit.WARDEN && random.nextInt(50) == 0) {
+            level().addParticle(ParticleTypes.SCULK_SOUL, getRandomX(0.4), getY() + 0.9, getRandomZ(0.4), 0, 0.03, 0);
+        }
+    }
+
+    /** The Diver's helmet works. */
+    @Override
+    public boolean canDrownInFluidType(net.neoforged.neoforge.fluids.FluidType type) {
+        return getSavedLook().outfitType() != Outfit.DIVER && super.canDrownInFluidType(type);
+    }
+
     @Override
     public void tick() {
         if (level().isClientSide) {
@@ -1498,6 +1541,10 @@ public class BubieEntity extends PathfinderMob implements OwnableEntity {
     @Override
     public void aiStep() {
         super.aiStep();
+        if (parrotSound != null && tickCount >= parrotAt) {
+            level().playSound(null, getX(), getY() + 1.0, getZ(), parrotSound, getSoundSource(), 0.3F, 1.75F);
+            parrotSound = null;
+        }
         // vanilla only advances the arm swing for monsters and players: without this the tool swing never animates
         updateSwingTime();
         if (level().isClientSide) {

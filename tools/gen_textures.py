@@ -1194,6 +1194,147 @@ def outfit_pirate():
     img.save("entity", "outfit", "pirate_3d.png")
 
 
+BRASS_HI, BRASS, BRASS_DK, BRASS_XD = rgb("F7D27E"), rgb("D9A441"), rgb("A87428"), rgb("6E4A1C")
+RUB_HI, RUB, RUB_DK = rgb("557F92"), rgb("3E6273"), rgb("2A4552")
+LEAD_HI, LEAD, LEAD_DK = rgb("9AA3AB"), rgb("6F7880"), rgb("4C545B")
+AIR_HI, AIR, AIR_DK = rgb("F4C15A"), rgb("E39B2D"), rgb("A96A1B")
+
+
+def window(img, box, hi, mid, dark):
+    """A frame around the screen: the front of a box over the whole monitor, open where the face is."""
+    x, y, w, h = box_faces(*box)["front"]
+    img.rect(x, y, w, h, mid)
+    img.rect(x, y, w, 1, hi)
+    img.rect(x, y + h - 1, w, 1, dark)
+    img.rect(x + 1, y + 2, w - 2, h - 4, CLEAR)
+
+
+def outfit_diver():
+    img = outfit_body(["RrbbrR", "rrbbrr", "rrrrrr", "LlBBlL", "dddddd"],
+                      {"R": RUB_HI, "r": RUB, "b": BRASS, "B": BRASS_HI, "L": LEAD_HI, "l": LEAD, "d": RUB_DK},
+                      (RUB_HI, RUB, RUB_DK), BRASS, LEAD, LEAD_DK,
+                      back=["RRRRRR", "rrrrrr", "rrrrrr", "LlLlLl", "dddddd"], side=["RRRR", "rrrr", "rrrr", "lLlL", "dddd"])
+    img.save("entity", "outfit", "diver_body.png")
+    img = Img(64, 64)
+    helm, tube = (0, 0, 13, 9, 9), (20, 27, 9, 7, 3)
+    for box in (helm, tube):
+        sides(img, *box, BRASS, BRASS_HI, BRASS_DK, BRASS_HI, BRASS_DK)
+    window(img, helm, BRASS_HI, BRASS, BRASS_DK)
+    dots(img, helm, "front", ((0, 0), (4, 0), (8, 0), (12, 0), (0, 8), (4, 8), (8, 8), (12, 8), (0, 4), (12, 4)), BRASS_XD)  # bolts
+    dots(img, helm, "front", ((1, 1), (11, 1), (1, 7), (11, 7)), BRASS_DK)
+    for name in ("right", "left", "back"):  # a riveted seam all around
+        x, y, w, h = box_faces(*helm)[name]
+        img.rect(x, y + 6, w, 1, BRASS_DK)
+        for c in range(0, w, 2):
+            img.set(x + c, y + 7, BRASS_HI)
+    for r in (1, 3, 5):
+        x, y, w, h = box_faces(*tube)["back"]
+        img.rect(x + 2, y + r, w - 4, 1, BRASS_XD)  # the grille
+    sides(img, 0, 18, 9, 2, 7, BRASS, BRASS_HI, BRASS_DK, BRASS_HI, BRASS_DK)
+    sides(img, 32, 18, 3, 1, 3, RED, None, None, RED_HI, RED_DK)
+    dots(img, (32, 18, 3, 1, 3), "top", ((1, 1),), BRASS)
+    for u, name in ((0, "right"), (10, "left")):  # the round side windows
+        port = (u, 27, 1, 4, 4)
+        sides(img, *port, BRASS_DK, None, None, BRASS_HI, BRASS_XD)
+        img.grid(*box_faces(*port)[name][:2], ["dbbd", "bHlb", "bllb", "dbbd"], {"d": BRASS_DK, "b": BRASS, "H": LENS_HI, "l": LENS})
+    collar = (0, 37, 7, 1, 5)
+    sides(img, *collar, BRASS, None, None, BRASS_HI, BRASS_DK)
+    for name, n in (("front", 7), ("back", 7), ("right", 5), ("left", 5)):
+        dots(img, collar, name, tuple((i, 0) for i in range(0, n, 2)), BRASS_XD)
+    for u in (24, 32):
+        tank = (u, 37, 2, 4, 2)
+        sides(img, *tank, AIR, LEAD, AIR_DK, LEAD_HI, AIR_DK)
+        for name in ("right", "left", "front", "back"):
+            dots(img, tank, name, ((0, 1),), AIR_HI)
+            dots(img, tank, name, ((0, 2), (1, 2)), WHITE)
+    img.save("entity", "outfit", "diver_3d.png")
+
+
+NIN_HI, NIN, NIN_DK = rgb("444A60"), rgb("2C2F3E"), rgb("1B1D28")
+
+
+def outfit_ninja():
+    img = outfit_body(["NnwwnN", "nnNwnn", "nnnNnn", "rrrrRr", "dddddd"],
+                      {"N": NIN_HI, "n": NIN, "w": LEAD_HI, "r": RED, "R": RED_HI, "d": NIN_DK}, (NIN_HI, NIN, NIN_DK), LEAD_HI,
+                      NIN_DK, BLACK_DK, back=["NNNNNN", "nnnnnn", "nnnnnn", "rrrrrr", "dddddd"], side=["NNNN", "nnnn", "nnnn", "rrrr", "dddd"])
+    for leg in (LEG_R, LEG_L):  # bandaged ankles
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y + 1, w, 1, LEAD_HI)
+    img.save("entity", "outfit", "ninja_body.png")
+    img = Img(64, 64)
+    hood, tube = (0, 0, 13, 9, 9), (18, 29, 9, 7, 3)
+    for box in (hood, tube):
+        sides(img, *box, NIN, NIN_HI, NIN_DK, NIN_HI, NIN_DK)
+    window(img, hood, NIN_HI, NIN, NIN_DK)
+    for name, folds in (("right", ((2, 3), (3, 4), (4, 5), (6, 2), (7, 3))), ("left", ((6, 3), (5, 4), (4, 5), (2, 2), (1, 3))),
+                        ("back", ((3, 3), (4, 4), (8, 4), (9, 3)))):
+        dots(img, hood, name, folds, NIN_HI)
+    band = (0, 18, 14, 1, 10)
+    sides(img, *band, RED, None, None, None, None)
+    for name in ("top", "bottom"):  # a strip around the hood, open in the middle
+        x, y, w, h = box_faces(*band)[name]
+        for r in range(h):
+            for c in range(w):
+                if r in (0, h - 1) or c in (0, w - 1):
+                    img.set(x + c, y + r, RED_HI if name == "top" else RED_DK)
+    plate = (48, 18, 4, 2, 1)
+    sides(img, *plate, STEEL, STEEL_HI, None, STEEL_HI, LEAD)
+    dots(img, plate, "front", ((1, 1), (2, 0)), NIN_DK)
+    sides(img, 12, 29, 1, 2, 2, RED, RED_HI, None, RED_HI, RED_DK)
+    for box in ((0, 29, 1, 1, 4), (0, 34, 1, 1, 6)):
+        sides(img, *box, RED, None, None, RED_HI, RED_DK)
+    sides(img, 0, 42, 7, 1, 5, RED, None, None, RED_HI, RED_DK)
+    star = (24, 42, 5, 5, 1)
+    for name in ("front", "back"):
+        img.grid(*box_faces(*star)[name][:2], ["..H..", "..Ss.", "HS.SH", ".sS..", "..H.."], {"H": STEEL_HI, "S": STEEL, "s": LEAD})
+    img.save("entity", "outfit", "ninja_3d.png")
+
+
+WD_HI, WD, WD_DK, WD_XD = rgb("1B5560"), rgb("0F3A42"), rgb("0A262E"), rgb("05161B")
+SOUL_HI, SOUL, SOUL_DK = rgb("B9FBFF"), rgb("29DFEB"), rgb("0E8A96")
+BONE, BONE_DK = rgb("D1D6B6"), rgb("9A9F7E")
+
+
+def outfit_warden():
+    pal = {"W": WD_HI, "w": WD, "d": WD_DK, "x": WD_XD, "s": SOUL, "c": SOUL_DK}
+    img = outfit_body(["WwxxwW", "wdxxdw", "wdxxdw", "wwddww", "dcwwcd"], pal, (WD_HI, WD, WD_DK), SOUL_DK, WD_DK, WD_XD,
+                      back=["WWwwWW", "wcwwww", "wwwdcw", "wdwwww", "dddddd"], side=["WwwW", "wcww", "wwdw", "dwww", "dddd"])
+    img.save("entity", "outfit", "warden_body.png")
+    img = kigu_hood(WD_HI, WD, WD_DK, WD_XD)
+    # sculk freckles, the same every run
+    seed = 11
+    for box in (KIGU_BRIM, KIGU_SIDE_R, KIGU_SIDE_L, KIGU_BACK, KIGU_TUBE, KIGU_CROWN):
+        for name in ("right", "left", "back", "top"):
+            x, y, w, h = box_faces(*box)[name]
+            if w == 1:
+                continue
+            for i in range(w * h // 9):
+                seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+                img.set(x + (seed >> 8) % w, y + (seed >> 16) % h, (WD_DK, SOUL_DK, WD_HI, SOUL)[(seed >> 4) % 4] if i % 2 else WD_DK)
+    # no eyes, only the wide dark mouth
+    kigu_face(img, ["WWWwwwwwWWW", "wdwwwwwwwdw", "wwxxxxxxxww"], ["wwxxxxxxxxxww", "dwwbxxbxxbwwd"], dict(pal, b=BONE))
+    for u, inner in ((0, -1), (10, 1)):  # horns: bone at the root
+        horn = (u, 42, 4, 4, 1)
+        for name in ("front", "back"):
+            flip = (inner < 0) != (name == "back")
+            rows = [r[::-1] if flip else r for r in ["..Ww", ".Wws", "Wwsc", "ww.."]]
+            img.grid(*box_faces(*horn)[name][:2], rows, pal)  # flat, like the real ones
+    for u, inner in ((20, -1), (28, 1)):
+        tip = (u, 42, 3, 3, 1)
+        for name in ("front", "back"):
+            flip = (inner < 0) != (name == "back")
+            rows = [r[::-1] if flip else r for r in ["s.h", "shs", ".s."]]
+            img.grid(*box_faces(*tip)[name][:2], rows, {"s": SOUL, "h": SOUL_HI})
+    ribs = (36, 42, 5, 3, 1)
+    sides(img, *ribs, WD_DK, None, None, WD_DK, WD_DK)
+    img.grid(*box_faces(*ribs)["front"][:2], ["BbxbB", "bxxxb", "BbxbB"], {"B": BONE, "b": BONE_DK, "x": WD_XD})
+    soul = (48, 42, 2, 2, 1)
+    sides(img, *soul, SOUL, None, None, SOUL, SOUL_DK)
+    img.grid(*box_faces(*soul)["front"][:2], ["hs", "sh"], {"h": SOUL_HI, "s": SOUL})
+    img.save("entity", "outfit", "warden_3d.png")
+
+
 # ------------------------------------------------------------------ profession hats
 # client/BubieJobHatModel.java draws these boxes; HAT_BOXES is the one list of them, in the model's order. The head of
 # the Bubie is the box x -6..6, y -8..0, z -4..4 (screen at z -4): every hat reaches 0.5 below y -8 so it sits on the
@@ -1423,5 +1564,8 @@ if __name__ == "__main__":
     outfit_explorer()
     outfit_mummy()
     outfit_pirate()
+    outfit_diver()
+    outfit_ninja()
+    outfit_warden()
     job_hats()
     dj_headphones()

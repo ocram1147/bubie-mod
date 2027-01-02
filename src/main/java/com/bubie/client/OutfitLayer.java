@@ -52,12 +52,7 @@ public class OutfitLayer extends RenderLayer<BubieEntity, BubieModel> {
             model.setup(bubie, limbSwingAmount, ageInTicks, jobHat || djPlaying);
             model.head().copyFrom(getParentModel().head());
             model.torso().copyFrom(getParentModel().torso());
-            model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(outfit.texture3d())),
-                    light, OverlayTexture.NO_OVERLAY);
-            if (model.glowOnly(outfit)) {
-                model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(outfit.texture3d())),
-                        LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            }
+            model.render(pose, buffers, light, outfit, ageInTicks);
         }
         int overlay = LivingEntityRenderer.getOverlayCoords(bubie, 0.0F);
         if (djPlaying) {

@@ -250,6 +250,8 @@ public final class BubieBackpack {
             }
         }
 
+        tryDiverAir(player);
+
         // Shy subtle regeneration (works even when hungry)
         if (fw == Personality.SHY) {
             trySubtleRegen(player, now);
@@ -287,6 +289,17 @@ public final class BubieBackpack {
                 syncToAll(player, Face.ADORE);
             }
         }
+    }
+
+    /** Diver outfit: its carrier breathes underwater, whatever its firmware, for a little battery. */
+    public static boolean tryDiverAir(Player player) {
+        if (!has(player) || player.isSpectator() || !player.isUnderWater()) return false;
+        CompoundTag tag = player.getData(ATTACHMENT);
+        if (!hasEnergy(tag) || Look.load(tag.getCompound("Look")).outfitType() != Outfit.DIVER) return false;
+        // ambient and short: it ends a moment after the Bubie is put down or runs out
+        player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 50, 0, true, false, true));
+        spendEnergy(tag, 10, chipCount(tag, player.registryAccess(), ChipType.EFFICIENCY));
+        return true;
     }
 
     /** Shy firmware: heals 0.5 hearts every 11s (faster with Speed Chips), even when hungry. */

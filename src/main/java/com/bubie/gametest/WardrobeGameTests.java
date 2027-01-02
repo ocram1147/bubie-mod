@@ -38,6 +38,8 @@ import java.util.Set;
 @GameTestHolder(Bubie.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class WardrobeGameTests {
+    private static final net.neoforged.neoforge.fluids.FluidType WATER = net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value();
+
     /** What the abandoned Bubies in this many chests of one kind wear. */
     private static Set<Outfit> lost(GameTestHelper h, String table, int chests, Player opener) {
         LootTable loot = h.getLevel().getServer().reloadableRegistries().getLootTable(
@@ -66,6 +68,11 @@ public class WardrobeGameTests {
         for (String part : new String[]{"map", "supply", "treasure"}) {
             h.assertTrue(lost(h, "shipwreck_" + part, 600, player).equals(EnumSet.of(Outfit.PIRATE)), "the Pirate is in the shipwreck");
         }
+        for (String size : new String[]{"small", "big"}) {
+            h.assertTrue(lost(h, "underwater_ruin_" + size, 600, player).equals(EnumSet.of(Outfit.DIVER)), "the Diver is in the ocean ruins");
+        }
+        h.assertTrue(lost(h, "jungle_temple", 600, player).equals(EnumSet.of(Outfit.NINJA)), "the Ninja is in the jungle temple");
+        h.assertTrue(lost(h, "ancient_city", 1500, player).equals(EnumSet.of(Outfit.WARDEN)), "the Warden is in the ancient city");
         h.assertTrue(lost(h, "village/village_plains_house", 600, player).isEmpty(), "nobody is abandoned in a village");
         Wardrobe.find(player, Outfit.EXPLORER);
         h.assertTrue(lost(h, "abandoned_mineshaft", 600, player).isEmpty(), "no second one for who has the outfit");
@@ -100,6 +107,47 @@ public class WardrobeGameTests {
         h.assertTrue(!Wardrobe.unlocked(friend, Outfit.PIRATE), "the friend did not find it");
         h.getEntities(Bubie.BUBIE_ENTITY.get()).forEach(BubieEntity::discard);
         h.succeed();
+    }
+
+    @GameTest(template = BubieGameTests.FIELD)
+    public static void diverLendsItsAir(GameTestHelper h) {
+        for (int x = 2; x <= 4; x++) for (int z = 2; z <= 4; z++) for (int y = 1; y <= 3; y++) {
+            h.setBlock(new BlockPos(x, y, z), x == 3 && z == 3 ? Blocks.WATER : Blocks.GLASS);
+        }
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        BubieEntity bot = Bubie.BUBIE_ENTITY.get().create(h.getLevel());
+        bot.setLook(Look.DEFAULT.withOutfit(Outfit.DIVER));
+        h.assertTrue(!bot.canDrownInFluidType(WATER), "the Diver does not drown");
+        bot.setEnergy(1000);
+        carry(player, bot);
+        Vec3 dry = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 1, 7)));
+        player.setPos(dry);
+        player.baseTick();
+        h.assertTrue(!com.bubie.entity.BubieBackpack.tryDiverAir(player), "nothing to do on dry land");
+        h.runAfterDelay(5, () -> {
+            player.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 1, 3))));
+            player.baseTick();
+            player.baseTick();
+            h.assertTrue(player.isUnderWater(), "the player is underwater");
+            h.assertTrue(com.bubie.entity.BubieBackpack.tryDiverAir(player)
+                    && player.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING), "it breathes with the Diver on its back");
+            h.assertTrue(player.getData(com.bubie.entity.BubieBackpack.ATTACHMENT).getInt("Energy") < 1000, "for some battery");
+            player.removeAllEffects();
+            bot.setEnergy(0);
+            carry(player, bot);
+            h.assertTrue(!com.bubie.entity.BubieBackpack.tryDiverAir(player), "not with a flat battery");
+            bot.setEnergy(1000);
+            bot.setLook(Look.DEFAULT.withOutfit(Outfit.BEE));
+            carry(player, bot);
+            h.assertTrue(!com.bubie.entity.BubieBackpack.tryDiverAir(player) && bot.canDrownInFluidType(WATER), "nor in another outfit");
+            h.succeed();
+        });
+    }
+
+    private static void carry(Player player, BubieEntity bot) {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        bot.writeBubieData(tag);
+        player.setData(com.bubie.entity.BubieBackpack.ATTACHMENT, tag);
     }
 
     @GameTest(template = BubieGameTests.FIELD)

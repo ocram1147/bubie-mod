@@ -1,0 +1,10 @@
+{
+  "type": "bubie:abandoned_bubie",
+  "conditions": [],
+  "outfit": "ninja",
+  "chance": 0.07,
+  "tables": [
+    "minecraft:chests/jungle_temple",
+    "betterjungletemples:chests/treasure"
+  ]
+}

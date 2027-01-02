@@ -27,7 +27,10 @@ public enum Outfit {
     SCIENTIST("scientist", OutfitSet.SCIENCE, true, false, "FFFFFF", "8FC7E8", "62D66B"),
     EXPLORER("explorer", OutfitSet.EXPLORATION, true, false, "D9C08A", "B5483A", "6B4A2E"),
     MUMMY("mummy", OutfitSet.EXPLORATION, true, false, "E9DFC4", "B8A67F", "2FA79B"),
-    PIRATE("pirate", OutfitSet.EXPLORATION, true, false, "2B2733", "C93434", "F4BF69");
+    PIRATE("pirate", OutfitSet.EXPLORATION, true, false, "2B2733", "C93434", "F4BF69"),
+    DIVER("diver", OutfitSet.EXPLORATION, true, false, "D9A441", "3E6273", "9BE0EA"),
+    NINJA("ninja", OutfitSet.EXPLORATION, true, false, "2C2F3E", "C93434", "C6CCD2"),
+    WARDEN("warden", OutfitSet.EXPLORATION, true, false, "0F3A42", "29DFEB", "D1D6B6");
 
     private final String id;
     private final OutfitSet set;

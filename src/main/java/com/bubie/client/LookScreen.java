@@ -263,25 +263,20 @@ public class LookScreen extends Screen {
             g.fill(sx, thumbY, sx + 3, thumbY + 1, theme.accentLight());
         }
 
-        if (outfitGroup == OutfitGroup.FOUND) {
-            Outfit[] all = Outfit.of(OutfitSet.EXPLORATION);
-            long found = Arrays.stream(all).filter(this::unlocked).count();
-            int ty = GRID_Y + CARD_H + gap + 2;
-            g.drawString(font, Component.translatable("bubie.look.found_count", found, all.length), x, ty, theme.ink(), false);
-            for (var line : font.split(Component.translatable("bubie.look.found_hint"), w)) {
-                ty += 10;
-                g.drawString(font, line, x, ty, theme.inkSoft(), false);
-            }
-        }
-
         // the one under the mouse, or else the one it wears
         Outfit about = hovered != null ? hovered : look.outfitType();
         int y = GRID_Y + CARD_ROWS * (CARD_H + gap);
         boolean known = about == look.outfitType() || unlocked(about);
         g.drawString(font, Component.translatable(!known ? "bubie.look.locked"
                 : "bubie." + (about == Outfit.NONE ? "look." : "") + "outfit." + about.id()), x, y, theme.ink(), false);
-        if (about != Outfit.NONE) {
-            var lines = font.split(Component.translatable("bubie.outfit." + about.id() + (known ? ".desc" : ".hint")), w);
+        if (outfitGroup == OutfitGroup.FOUND) {
+            Outfit[] all = Outfit.of(OutfitSet.EXPLORATION);
+            String count = Arrays.stream(all).filter(this::unlocked).count() + "/" + all.length;
+            g.drawString(font, count, x + w - font.width(count), y, theme.ink(), false);
+        }
+        if (about != Outfit.NONE || outfitGroup == OutfitGroup.FOUND) {
+            var lines = font.split(Component.translatable(about == Outfit.NONE ? "bubie.look.found_hint"
+                    : "bubie.outfit." + about.id() + (known ? ".desc" : ".hint")), w);
             for (int i = 0; i < Math.min(3, lines.size()); i++) g.drawString(font, lines.get(i), x, y + 9 + i * 9, theme.inkSoft(), false);
         }
         hatToggle(g, theme, mx, my, x, H - 42, w);
@@ -378,14 +373,19 @@ public class LookScreen extends Screen {
                            boolean active, Runnable action) {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
         BubieUi.button(g, theme, font, x, y, w, h, Component.empty(), active, hover);
-        int lw = font.width(label);
+        label(g, label, x, y, w, h, active ? theme.screenDeep() : hover ? theme.accentLight() : theme.accent());
+        hits.add(new Hit(x, y, w, h, action, null));
+    }
+
+    /** Centered text that shrinks to fit: languages differ a lot in length. */
+    private void label(GuiGraphics g, Component text, int x, int y, int w, int h, int color) {
+        int lw = font.width(text);
         float scale = lw > w - 4 ? (w - 4) / (float) lw : 1.0F;
         g.pose().pushPose();
         g.pose().translate(x + w / 2.0F, y + (h - 8 * scale) / 2.0F, 0.0F);
         g.pose().scale(scale, scale, 1.0F);
-        g.drawString(font, label, -lw / 2, 0, active ? theme.screenDeep() : hover ? theme.accentLight() : theme.accent(), false);
+        g.drawString(font, text, -lw / 2, 0, color, false);
         g.pose().popPose();
-        hits.add(new Hit(x, y, w, h, action, null));
     }
 
     private void drawBubie(GuiGraphics g, int x, int y, int w, int h) {
@@ -459,11 +459,12 @@ public class LookScreen extends Screen {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + 14;
         if (active) {
             g.fill(x - 1, y - 1, x + w + 1, y + 15, theme.accentDark());
-            BubieUi.button(g, theme, font, x, y, w, 14, text, true, hover);
+            BubieUi.button(g, theme, font, x, y, w, 14, Component.empty(), true, hover);
+            label(g, text, x, y, w, 14, theme.screenDeep());
         } else {
             g.fill(x, y, x + w, y + 14, hover ? theme.casingHi() : theme.casingShade());
             g.fill(x, y + 13, x + w, y + 14, theme.casingDeep());
-            g.drawString(font, text, x + (w - font.width(text)) / 2, y + 3, theme.ink(), false);
+            label(g, text, x, y, w, 14, theme.ink());
         }
         hits.add(new Hit(x, y, w, 14, action, null));
     }

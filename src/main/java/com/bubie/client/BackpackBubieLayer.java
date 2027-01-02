@@ -3,6 +3,7 @@ package com.bubie.client;
 import com.bubie.entity.BubieBackpack;
 import com.bubie.entity.Face;
 import com.bubie.entity.Look;
+import com.bubie.entity.Outfit;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.PlayerModel;
@@ -22,10 +23,13 @@ import net.minecraft.util.Mth;
 public class BackpackBubieLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private final BubieModel bubieModel;
 
+    private final BubieOutfitModel outfitModel;
+
     public BackpackBubieLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent,
                               EntityModelSet models) {
         super(parent);
         this.bubieModel = new BubieModel(models.bakeLayer(BubieModel.LAYER));
+        this.outfitModel = new BubieOutfitModel(models.bakeLayer(BubieOutfitModel.LAYER));
     }
 
     @Override
@@ -60,6 +64,13 @@ public class BackpackBubieLayer extends RenderLayer<AbstractClientPlayer, Player
                 light, OverlayTexture.NO_OVERLAY);
         bubieModel.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(LookTextures.face(look, face, blink))),
                 0xF00000, OverlayTexture.NO_OVERLAY);
+        Outfit outfit = look.outfitType();
+        if (outfit != Outfit.NONE) {
+            outfitModel.setup(outfit, player.getId(), limbSwingAmount, ageInTicks, false);
+            outfitModel.head().copyFrom(bubieModel.head());
+            outfitModel.torso().copyFrom(bubieModel.torso());
+            outfitModel.render(pose, buffers, light, outfit, ageInTicks);
+        }
         pose.popPose();
     }
 }
