@@ -496,7 +496,7 @@ public class CourierGameTests {
     /** Every problem has its words and its way out, in every language. */
     @GameTest(template = BubieGameTests.FIELD)
     public static void everyProblemSaysWhatToDo(GameTestHelper helper) {
-        for (String lang : new String[]{"en_us", "pt_br", "es_es", "es_mx", "es_ar", "es_cl", "es_uy", "es_ve"}) {
+        for (String lang : new String[]{"en_us", "pt_br", "es_es", "es_mx", "es_ar", "es_cl", "es_uy", "es_ve", "zh_cn", "ru_ru", "ja_jp"}) {
             try (var in = Bubie.class.getResourceAsStream("/assets/bubie/lang/" + lang + ".json")) {
                 var words = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
                         .getAsJsonObject();

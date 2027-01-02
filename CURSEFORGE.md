@@ -101,6 +101,8 @@ The Builder job needs Base Blueprint, which has no Fabric version, so it is not 
 
 Found a bug or have an idea? Open an issue on [GitHub](https://github.com/ocram1147/bubie-mod/issues).
 
+**Languages:** English, Português (Brasil), Español, 简体中文, Русский, 日本語.
+
 ## Português (Brasil)
 
 O Bubie é um robozinho de tela CRT e moletom que faz o trabalho chato da sua base: corta árvores, planta, escava, organiza baús e vigia a porta. Funciona no Minecraft puro, sem outros mods.

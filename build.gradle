@@ -56,6 +56,8 @@ neoForge {
             if (project.hasProperty('outfitShots')) systemProperty 'bubie.outfitshots', project.property('outfitShots').toString()
             // -PcaveShots: only the "Show in world" view from a cave
             if (project.hasProperty('caveShots')) systemProperty 'bubie.caveshots', project.property('caveShots').toString()
+            // -PlangShots=zh_cn,ru_ru: only the screens with the most text, in each language
+            if (project.hasProperty('langShots')) systemProperty 'bubie.langshots', project.property('langShots').toString()
             // -PrebelShots: only the Rebel's gestures and the Firmware tab
             if (project.hasProperty('rebelShots')) systemProperty 'bubie.rebelshots', project.property('rebelShots').toString()
             // -PanimShots: only the gestures and job swings, as frame sequences (DEMO)

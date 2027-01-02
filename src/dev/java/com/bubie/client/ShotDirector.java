@@ -103,7 +103,8 @@ public final class ShotDirector {
 
     @SubscribeEvent
     static void afterLevel(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER && Minecraft.getInstance().options.hideGui) flushShot();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER && Minecraft.getInstance().options.hideGui
+                && Minecraft.getInstance().screen == null) flushShot();
     }
 
     private static BlockPos at(int x, int y, int z) {
@@ -382,6 +383,76 @@ public final class ShotDirector {
         add(5, () -> mc.getLanguageManager().setSelected("en_us"));
         add(20, () -> LOG.info("shots done"));
         add(20, () -> Minecraft.getInstance().stop());
+    }
+
+    /** -PlangShots=zh_cn,ru_ru: the screens with the most text, in each language. */
+    private static final String LANGS = System.getProperty("bubie.langshots");
+
+    private static void langSteps(Minecraft mc) {
+        add(200, () -> server(ShotDirector::flatten));
+        add(40, () -> server(p -> {
+            cmd(p, "time set 6000");
+            cmd(p, "gamemode spectator");
+            worker(p, 0, 0, JobType.MINER, new ItemStack(Items.IRON_PICKAXE), at(-4, 0, -4), at(4, 3, 4), at(3, 0, 0));
+            BubieEntity courier = spawn(p, 2, 3, 0);
+            courier.setJob(JobType.COURIER);
+            courier.setCourierMode(com.bubie.entity.CourierMode.DELIVERY);
+            p.serverLevel().setBlockAndUpdate(at(0, 0, 4), Bubie.STATION.get().defaultBlockState());
+            look(p, cx + 0.5, g + 1, cz + 7, cx + 0.5, g + 0.5, cz + 0.5);
+        }));
+        add(40, () -> mc.options.hideGui = false);
+        for (String lang : LANGS.split(",")) {
+            add(5, () -> {
+                mc.getLanguageManager().setSelected(lang);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+            });
+            for (JobType job : new JobType[]{JobType.MINER, JobType.COURIER}) {
+                for (int tab = 0; tab < 3; tab++) {
+                    int t = tab;
+                    add(3, () -> bubieWith(mc, job, b -> {
+                        mc.setScreen(new BubieScreen(new com.bubie.menu.BubieMenu(0, mc.player.getInventory(), b),
+                                mc.player.getInventory(), b.getDisplayName()));
+                        BubieScreen.selectTab(t);
+                    }));
+                    add(12, () -> shot("lang_" + lang + "_" + job.name().toLowerCase() + "_" + t));
+                }
+                add(3, () -> {
+                    if (mc.screen instanceof BubieScreen menu) menu.editOrders(job);
+                });
+                add(12, () -> shot("lang_" + lang + "_" + job.name().toLowerCase() + "_orders"));
+            }
+            for (int tab = 0; tab < 3; tab++) {
+                int t = tab;
+                add(3, () -> bubieWith(mc, JobType.MINER, b -> {
+                    LookScreen editor = new LookScreen(null, b);
+                    mc.setScreen(editor);
+                    editor.selectTab(t);
+                    if (t == 1) editor.showOutfits(4, 0);
+                }));
+                add(12, () -> shot("lang_" + lang + "_look_" + t));
+            }
+            add(3, () -> bubieWith(mc, JobType.MINER, b -> mc.setScreen(new WorldViewScreen(b, 32))));
+            add(40, () -> shot("lang_" + lang + "_view"));
+            add(3, () -> {
+                mc.setScreen(null);
+                server(p -> {
+                    if (p.serverLevel().getBlockEntity(at(0, 0, 4)) instanceof net.minecraft.world.MenuProvider provider) {
+                        cmd(p, "gamemode creative");
+                        p.openMenu(provider, buf -> buf.writeBlockPos(at(0, 0, 4)));
+                    }
+                });
+            });
+            add(20, () -> shot("lang_" + lang + "_station"));
+            add(3, () -> mc.setScreen(null));
+        }
+        add(20, () -> mc.getLanguageManager().setSelected("en_us"));
+        add(5, () -> LOG.info("shots done"));
+        add(5, () -> Minecraft.getInstance().stop());
+    }
+
+    private static void bubieWith(Minecraft mc, JobType job, Consumer<BubieEntity> use) {
+        mc.level.getEntitiesOfClass(BubieEntity.class, new AABB(at(0, 0, 0)).inflate(12)).stream()
+                .filter(b -> b.getJob() == job).findFirst().ifPresent(use);
     }
 
     /** -PrebelShots: the Rebel's gestures and the Firmware tab. */
@@ -743,6 +814,10 @@ public final class ShotDirector {
         }));
         if (DJ_ONLY) {
             djSteps(mc);
+            return;
+        }
+        if (LANGS != null) {
+            langSteps(mc);
             return;
         }
         if (REBEL_ONLY) {

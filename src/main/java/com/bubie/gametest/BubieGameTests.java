@@ -523,7 +523,7 @@ public class BubieGameTests {
     /** What an idle Bubie says is there for every job that can be idle, in every language. */
     @GameTest(template = FIELD, timeoutTicks = 20)
     public static void everyJobHasItsIdleText(GameTestHelper helper) {
-        for (String lang : new String[]{"en_us", "pt_br", "es_es", "es_mx", "es_ar", "es_cl", "es_uy", "es_ve"}) {
+        for (String lang : new String[]{"en_us", "pt_br", "es_es", "es_mx", "es_ar", "es_cl", "es_uy", "es_ve", "zh_cn", "ru_ru", "ja_jp"}) {
             String text;
             try (var in = BubieGameTests.class.getResourceAsStream("/assets/bubie/lang/" + lang + ".json")) {
                 text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);

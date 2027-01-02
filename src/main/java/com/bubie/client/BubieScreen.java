@@ -66,6 +66,12 @@ public class BubieScreen extends AbstractContainerScreen<BubieMenu> {
         tab = Tab.values()[index];
     }
 
+    /** Opens the orders of a job, as its button does. */
+    void editOrders(JobType job) {
+        tab = Tab.values()[1];
+        editing = job;
+    }
+
     private record Hit(int x, int y, int w, int h, Runnable action, Component tip) {
         boolean contains(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
