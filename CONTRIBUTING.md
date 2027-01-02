@@ -13,8 +13,9 @@ mudanças grandes, abra uma issue antes para combinar o caminho.
 | `fabric-26.3` | 26.3 | Fabric | 25 |
 | `fabric-1.20.1` | 1.20.1 | Fabric | 17 |
 
-Só a `main` (1.21.1 NeoForge) está ativa: todo desenvolvimento acontece nela, e os PRs vão contra ela. As outras cinco estão
-congeladas: os downloads continuam no ar e elas só recebem correção de crash, perda de itens ou save corrompido.
+Só a `main` (1.21.1 NeoForge) está ativa: todo desenvolvimento acontece nela, e os PRs vão contra ela. As outras
+cinco recebem a 3.2.0 estável numa última rodada de port e depois ficam congeladas: os downloads continuam no ar e elas só
+recebem correção de crash, perda de itens ou save corrompido.
 
 Antes de qualquer versão sair, `tools/test-all.sh` compila e testa a `main` e deixa o jar em `build/test-all/jars`. Se
 falhar, nada sai. Para corrigir uma branch congelada, passe o nome dela: `tools/test-all.sh forge-1.20.1`. `all` testa as seis.
