@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:chest"
+    },
+    "title": {
+      "translate": "advancements.bubie.lost_and_found.title"
+    },
+    "description": {
+      "translate": "advancements.bubie.lost_and_found.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "found_outfit": {
+      "trigger": "bubie:action",
+      "conditions": {
+        "action": "found_outfit"
+      }
+    }
+  },
+  "parent": "bubie:root"
+}

@@ -73,7 +73,7 @@ public record BubieCommandPayload(int entityId, int command, int value) implemen
                 case CLEAR_HOME -> bubie.setHome(null);
                 case CLEAR_DUMMY_LOG -> bubie.damageLog().clear();
                 case SET_LOOK -> {
-                    bubie.setLook(Look.unpack(v));
+                    bubie.setLook(com.bubie.entity.Wardrobe.allowed(player, bubie.getSavedLook(), Look.unpack(v)));
                     bubie.playGesture(com.bubie.entity.Gesture.WAVE_BACK);
                     bubie.showMood(Face.HAPPY, 60);
                     bubie.playSound(BubieSounds.CHIRP_HAPPY.get(), 0.75F, 1.05F);

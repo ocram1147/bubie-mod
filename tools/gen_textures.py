@@ -1025,6 +1025,175 @@ def outfit_scientist():
     img.save("entity", "outfit", "scientist_3d.png")
 
 
+KHAKI_HI, KHAKI, KHAKI_DK = rgb("E8D3A2"), rgb("D0B47C"), rgb("A98C58")
+LEATHER_HI, LEATHER, LEATHER_DK = rgb("9A6B42"), rgb("7A5232"), rgb("553822")
+SCARF_HI, SCARF, SCARF_DK = rgb("DB6350"), rgb("B5483A"), rgb("843028")
+ROLL_HI, ROLL, ROLL_DK = rgb("7FA06A"), rgb("5F8250"), rgb("46633B")
+LANT, LANT_HI, LANT_RIM = rgb("FFC45C"), rgb("FFF0B8"), rgb("3B3537")
+
+
+def outfit_explorer():
+    img = outfit_body(["KhkkLK", "kkkLkk", "pPLkpP", "LLLgLL", "dddddd"],
+                      {"k": KHAKI, "K": KHAKI_HI, "h": KHAKI_HI, "L": LEATHER, "p": KHAKI_DK, "P": KHAKI_HI, "g": GOLD, "d": KHAKI_DK},
+                      (KHAKI_HI, KHAKI, KHAKI_DK), KHAKI_DK, LEATHER, LEATHER_DK,
+                      back=["KKKKKK", "kLkkLk", "kLkkLk", "LLLLLL", "dddddd"], side=["KKKK", "kkkk", "kkkk", "LLLL", "dddd"])
+    for leg in (LEG_R, LEG_L):  # darker trousers, tucked into the boots
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y, w, 1, KHAKI_DK)
+            img.rect(x, y + 1, w, 1, LEATHER_HI)
+        img.rect(*leg["top"], KHAKI_DK)
+    img.save("entity", "outfit", "explorer_body.png")
+    img = Img(64, 64)
+    sides(img, 0, 0, 16, 1, 12, KHAKI_HI, None, None, KHAKI, KHAKI_DK)
+    x, y, w, h = box_faces(0, 0, 16, 1, 12)["top"]
+    for r in range(h):  # a stitched edge
+        for c in range(w):
+            if r in (0, h - 1) or c in (0, w - 1):
+                img.set(x + c, y + r, KHAKI_HI)
+    sides(img, 0, 13, 11, 3, 9, KHAKI, KHAKI_HI, LEATHER, KHAKI_HI, KHAKI_DK)
+    dome = (0, 13, 11, 3, 9)
+    dots(img, dome, "front", ((5, 0), (5, 1)), KHAKI_DK)  # the seams of the panels
+    dots(img, dome, "front", ((5, 2),), GOLD)
+    dots(img, dome, "back", ((5, 0), (5, 1)), KHAKI_DK)
+    for side in ("right", "left"):
+        dots(img, dome, side, ((2, 1), (6, 1)), LEATHER_DK)  # air holes
+    sides(img, 0, 25, 7, 1, 6, KHAKI_HI, None, None, KHAKI_HI, KHAKI)
+    x, y, w, h = box_faces(0, 25, 7, 1, 6)["top"]
+    img.rect(x + 3, y, 1, h, KHAKI_DK)
+    sides(img, 40, 13, 1, 1, 1, LEATHER, None, None, LEATHER_HI, LEATHER)
+    sides(img, 0, 32, 5, 3, 2, LEATHER, LEATHER_HI, LEATHER_DK, LEATHER_HI, LEATHER_DK)
+    sides(img, 16, 32, 3, 2, 1, LEATHER_HI, LEATHER_HI, LEATHER, LEATHER_HI, LEATHER_DK)
+    dots(img, (16, 32, 3, 2, 1), "back", ((1, 0),), GOLD)
+    roll = (0, 38, 7, 2, 2)
+    sides(img, *roll, ROLL, ROLL_HI, ROLL_DK, ROLL_HI, ROLL_DK)
+    for name in ("front", "back", "top", "bottom"):
+        x, y, w, h = box_faces(*roll)[name]
+        for c in (1, 5):  # its two straps
+            img.rect(x + c, y, 1, h, LEATHER_DK)
+    for name in ("right", "left"):  # the spiral of the rolled blanket
+        dots(img, roll, name, ((0, 0), (1, 1)), CREAM)
+    lantern = (26, 32, 2, 3, 2)
+    sides(img, *lantern, LANT, LANT_RIM, LANT_RIM, LANT_RIM, LANT_RIM)
+    for name in ("right", "left", "front", "back"):
+        dots(img, lantern, name, ((0, 1),), LANT_HI)
+    sides(img, 0, 42, 7, 1, 5, SCARF, None, None, SCARF_HI, SCARF_DK)
+    for name in ("front", "back"):
+        dots(img, (0, 42, 7, 1, 5), name, ((1, 0), (4, 0)), SCARF_HI)
+    sides(img, 26, 42, 1, 2, 1, SCARF, SCARF_HI, SCARF_DK, SCARF_HI, SCARF_DK)
+    img.save("entity", "outfit", "explorer_3d.png")
+
+
+WRAP_HI, WRAP, WRAP_SH, WRAP_DK = rgb("F4ECD6"), rgb("E3D6B5"), rgb("C6B68F"), rgb("94845F")
+TEAL_HI, TEAL, TEAL_DK = rgb("6FD6C6"), rgb("2FA79B"), rgb("1C6E68")
+
+
+def outfit_mummy():
+    img = outfit_body(["WWwwss", "swWWWw", "wwssWW", "WWWwws", "sswWWW"],
+                      {"W": WRAP_HI, "w": WRAP, "s": WRAP_SH}, (WRAP_HI, WRAP, WRAP_SH), WRAP_HI, WRAP, WRAP_SH,
+                      back=["WWWwws", "ssWWWw", "WwwssW", "wWWWww", "ssswWW"], side=["WWws", "swWW", "WWss", "wsWW", "WWws"])
+    for arm in (ARM_R, ARM_L):  # a dark slit where the wrapping turns
+        x, y, w, h = arm["front"]
+        img.set(x, y + 1, WRAP_DK)
+        x, y, w, h = arm["back"]
+        img.set(x + w - 1, y + 2, WRAP_DK)
+    for leg in (LEG_R, LEG_L):
+        for face in ("front", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y + 1, w, 1, WRAP_SH)
+    img.save("entity", "outfit", "mummy_body.png")
+    img = Img(64, 64)
+    wrap, tube = (0, 0, 13, 9, 9), (0, 18, 9, 7, 3)
+    # bandages going round in bands of two rows: lit edge, shaded edge, and a step at each turn
+    for box, shift in ((wrap, 0), (tube, 1)):
+        for n, name in enumerate(("right", "front", "left", "back")):
+            x, y, w, h = box_faces(*box)[name]
+            for r in range(h):
+                for c in range(w):
+                    k = (r + shift + (1 if (c + n * 5) % 11 > 6 else 0)) % 3
+                    img.set(x + c, y + r, (WRAP_HI, WRAP, WRAP_SH)[k])
+        for name in ("top", "bottom"):
+            x, y, w, h = box_faces(*box)[name]
+            for r in range(h):
+                for c in range(w):
+                    img.set(x + c, y + r, (WRAP_HI, WRAP, WRAP_SH)[(r + c // 5) % 3])
+    # the casing shows where a bandage came loose, and the screen looks out
+    x, y, w, h = box_faces(*wrap)["front"]
+    img.rect(x + 1, y + 1, w - 2, h - 2, CLEAR)
+    img.grid(x, y, ["WWWwwWWWWwwWW", "wwWWs...sWWWw", "Ws.........sW", "w...........w", "s...........s", "W...........W",
+                    "w...........s", "Ws........sWW", "ssWWWwwsWWWww"],
+             {"W": WRAP_HI, "w": WRAP, "s": WRAP_SH})
+    for name, points in (("right", ((2, 4), (3, 4), (4, 4), (6, 7))), ("left", ((3, 2), (4, 2), (5, 6), (6, 6))),
+                         ("back", ((2, 3), (3, 3), (9, 6), (10, 6)))):
+        dots(img, wrap, name, points, WRAP_DK)
+    dots(img, tube, "back", ((2, 2), (3, 2), (6, 5)), WRAP_DK)
+    scarab = (44, 0, 3, 2, 1)
+    sides(img, *scarab, TEAL, None, None, TEAL_HI, TEAL_DK)
+    img.grid(*box_faces(*scarab)["front"][:2], ["gTg", "tTt"], {"g": GOLD, "T": TEAL_HI, "t": TEAL})
+    strip = (24, 18, 1, 5, 2)
+    sides(img, *strip, WRAP, WRAP_HI, WRAP_SH, WRAP_HI, WRAP_SH)
+    for name in ("left", "right"):
+        dots(img, strip, name, ((0, 4),), CLEAR)  # a frayed end
+        dots(img, strip, name, ((1, 2),), WRAP_SH)
+    tail = (32, 18, 2, 5, 1)
+    sides(img, *tail, WRAP, WRAP_HI, WRAP_SH, WRAP_HI, WRAP_SH)
+    for name in ("front", "back"):
+        dots(img, tail, name, ((1, 4),), CLEAR)
+        dots(img, tail, name, ((0, 2),), WRAP_SH)
+    collar = (0, 28, 7, 1, 5)
+    sides(img, *collar, GOLD, None, None, GOLD_HI, GOLD)
+    for name, n in (("front", 7), ("back", 7), ("right", 5), ("left", 5)):
+        dots(img, collar, name, tuple((i, 0) for i in range(1, n, 2)), TEAL)
+    img.save("entity", "outfit", "mummy_3d.png")
+
+
+FELT_HI, FELT, FELT_DK = rgb("474052"), rgb("2F2A38"), rgb("1E1A25")
+NAVY_ST, STEEL_HI, STEEL = rgb("3A4A7A"), rgb("E6EDF2"), rgb("B7C3CC")
+PAR, PAR_HI, PAR_DK, PAR_BL, PAR_YE = rgb("D63A32"), rgb("F06A55"), rgb("A3261F"), rgb("3E7FD0"), rgb("F6C544")
+
+
+def outfit_pirate():
+    img = outfit_body(["fWWWWf", "fnnnnf", "fWWWWf", "fnnnnf", "fkkkkf"],
+                      {"f": FELT, "W": WHITE, "n": NAVY_ST, "k": FELT_DK}, (FELT_HI, FELT, FELT_DK), GOLD,
+                      LEATHER, LEATHER_DK, back=["FFFFFF", "ffffff", "ffkkff", "ffkkff", "ffkkff"])
+    for leg in (LEG_R, LEG_L):  # striped stockings over the boots
+        for face in ("right", "front", "left", "back"):
+            x, y, w, h = leg[face]
+            img.rect(x, y, w, 1, FELT_DK)
+            img.rect(x, y + 1, w, 1, WHITE)
+    img.save("entity", "outfit", "pirate_body.png")
+    img = Img(64, 64)
+    sides(img, 0, 0, 15, 1, 11, FELT, None, None, FELT, FELT_DK)
+    sides(img, 0, 28, 9, 3, 7, FELT, FELT_HI, PAR_DK, FELT_HI, FELT_DK)
+    front, back = (0, 12, 13, 3, 1), (28, 12, 13, 2, 1)
+    for box in (front, back, (0, 16, 1, 3, 9), (20, 16, 1, 3, 9)):
+        sides(img, *box, FELT, GOLD, None, GOLD_HI, FELT_DK)  # gold trim all along the edge
+    img.grid(*box_faces(*front)["front"][:2], ["gggggWWWggggg", "ffffWkWkWffff", "fffffWWWfffff"],
+             {"g": GOLD, "f": FELT, "W": WHITE, "k": FELT_DK})
+    body = (32, 28, 3, 3, 3)
+    sides(img, *body, PAR, PAR_HI, PAR_DK, PAR_HI, PAR_DK)
+    sides(img, 44, 28, 2, 2, 2, PAR, PAR_HI, None, PAR_HI, PAR)
+    for name in ("right", "left"):
+        dots(img, (44, 28, 2, 2, 2), name, ((0 if name == "left" else 1, 0),), FELT_DK)  # its eyes
+    sides(img, 52, 28, 1, 1, 1, PAR_YE, None, None, PAR_YE, FELT_DK)
+    for u in (32, 40):
+        sides(img, u, 34, 1, 2, 3, PAR_YE, PAR_HI, PAR_BL, PAR_HI, PAR_BL)
+    sides(img, 48, 34, 1, 1, 3, PAR_BL, None, None, PAR, PAR_BL)
+    sash = (0, 39, 7, 1, 5)
+    sides(img, *sash, RED, None, None, RED_HI, RED_DK)
+    dots(img, sash, "front", ((2, 0), (3, 0)), GOLD)
+    sides(img, 24, 39, 1, 2, 1, RED, RED_HI, RED_DK, RED_HI, RED_DK)
+    tails = (0, 46, 7, 2, 5)
+    sides(img, *tails, FELT, None, GOLD, None, None)
+    img.rect(*box_faces(*tails)["front"], CLEAR)
+    img.grid(*box_faces(*tails)["front"][:2], ["ff...ff", "gg...gg"], {"f": FELT, "g": GOLD})
+    dots(img, tails, "back", ((3, 0), (3, 1)), FELT_DK)
+    sides(img, 30, 39, 1, 5, 1, STEEL, None, STEEL_HI, STEEL, STEEL_HI)
+    sides(img, 36, 39, 3, 1, 1, GOLD, None, None, GOLD_HI, GOLD)
+    sides(img, 46, 39, 1, 2, 1, LEATHER, GOLD, None, GOLD_HI, LEATHER)
+    img.save("entity", "outfit", "pirate_3d.png")
+
+
 # ------------------------------------------------------------------ profession hats
 # client/BubieJobHatModel.java draws these boxes; HAT_BOXES is the one list of them, in the model's order. The head of
 # the Bubie is the box x -6..6, y -8..0, z -4..4 (screen at z -4): every hat reaches 0.5 below y -8 so it sits on the
@@ -1251,5 +1420,8 @@ if __name__ == "__main__":
     outfit_axolotl()
     outfit_frog()
     outfit_scientist()
+    outfit_explorer()
+    outfit_mummy()
+    outfit_pirate()
     job_hats()
     dj_headphones()

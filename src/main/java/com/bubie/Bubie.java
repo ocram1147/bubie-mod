@@ -145,8 +145,10 @@ public class Bubie {
         MENUS.register(modBus);
         TABS.register(modBus);
         BubieSounds.SOUNDS.register(modBus);
+        com.bubie.entity.Wardrobe.ATTACHMENT.getId(); // loads the class, so it registers with the others
         BubieBackpack.ATTACHMENTS.register(modBus);
         BubieTriggers.TRIGGERS.register(modBus);
+        com.bubie.item.AbandonedBubieLoot.SERIALIZERS.register(modBus);
 
         modBus.addListener((EntityAttributeCreationEvent event) ->
                 event.put(BUBIE_ENTITY.get(), BubieEntity.createAttributes().build()));
@@ -154,7 +156,7 @@ public class Bubie {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, STATION_BE.get(), (be, side) -> be.storageHandler());
             event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, STATION_BE.get(), (be, side) -> be.energy());
         });
-        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("6")
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("7")
                 .playToServer(com.bubie.network.FilterDrop.TYPE, com.bubie.network.FilterDrop.CODEC, com.bubie.network.FilterDrop::handle)
                 .playToServer(RemoteRequest.TYPE, RemoteRequest.CODEC, RemoteRequest::handle)
                 .playToClient(RemoteState.TYPE, RemoteState.CODEC, RemoteState::handle)
@@ -178,7 +180,9 @@ public class Bubie {
                 .playToClient(com.bubie.network.DummyLogPayload.TYPE, com.bubie.network.DummyLogPayload.STREAM_CODEC,
                         com.bubie.network.DummyLogPayload::handle)
                 .playToClient(com.bubie.network.BackpackSyncPayload.TYPE, com.bubie.network.BackpackSyncPayload.STREAM_CODEC,
-                        com.bubie.network.BackpackSyncPayload::handle));
+                        com.bubie.network.BackpackSyncPayload::handle)
+                .playToClient(com.bubie.network.WardrobePayload.TYPE, com.bubie.network.WardrobePayload.STREAM_CODEC,
+                        com.bubie.network.WardrobePayload::handle));
         modBus.addListener(StationChunks::register);
         modBus.addListener(WirelessChunks::register);
         NeoForge.EVENT_BUS.addListener(WirelessChunks::onLogout);

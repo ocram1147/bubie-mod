@@ -36,6 +36,9 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
     private final ModelPart axolotlGills, axolotlGillLeft, axolotlGillRight, axolotlTail;
     private final ModelPart frogEyes;
     private final ModelPart labGoggles, labCoat, labFlask;
+    private final ModelPart pithHelmet, explorerScarf, explorerScarfTail, explorerPack, explorerLantern;
+    private final ModelPart mummyWraps, mummyStrip, mummyCollar, mummyTail;
+    private final ModelPart tricorn, parrot, parrotHead, parrotWingLeft, parrotWingRight, pirateSash, pirateSashTail, pirateCoat, cutlass;
 
     public BubieOutfitModel(ModelPart root) {
         this.root = root;
@@ -86,6 +89,24 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         labGoggles = head.getChild("lab_goggles");
         labCoat = torso.getChild("lab_coat");
         labFlask = torso.getChild("lab_flask");
+        pithHelmet = head.getChild("pith_helmet");
+        explorerScarf = torso.getChild("explorer_scarf");
+        explorerScarfTail = explorerScarf.getChild("tail");
+        explorerPack = torso.getChild("explorer_pack");
+        explorerLantern = explorerPack.getChild("lantern");
+        mummyWraps = head.getChild("mummy_wraps");
+        mummyStrip = mummyWraps.getChild("strip");
+        mummyCollar = torso.getChild("mummy_collar");
+        mummyTail = torso.getChild("mummy_tail");
+        tricorn = head.getChild("tricorn");
+        parrot = tricorn.getChild("parrot");
+        parrotHead = parrot.getChild("head");
+        parrotWingLeft = parrot.getChild("wing_left");
+        parrotWingRight = parrot.getChild("wing_right");
+        pirateSash = torso.getChild("pirate_sash");
+        pirateSashTail = pirateSash.getChild("tail");
+        pirateCoat = torso.getChild("pirate_coat");
+        cutlass = torso.getChild("cutlass");
     }
 
     public static LayerDefinition createLayer() {
@@ -197,11 +218,18 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         pajamas(head, torso);
         kigurumi(head, torso);
         scientist(head, torso);
+        explorer(head, torso);
+        mummy(head, torso);
+        pirate(head, torso);
         return LayerDefinition.create(mesh, 64, 64);
     }
 
     private static PartDefinition group(PartDefinition parent, String name) {
-        return parent.addOrReplaceChild(name, CubeListBuilder.create(), PartPose.ZERO);
+        return group(parent, name, PartPose.ZERO);
+    }
+
+    private static PartDefinition group(PartDefinition parent, String name, PartPose pose) {
+        return parent.addOrReplaceChild(name, CubeListBuilder.create(), pose);
     }
 
     private static PartDefinition box(PartDefinition parent, String name, int u, int v, float x, float y, float z,
@@ -292,6 +320,55 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         box(flask, "neck", 10, 36, -0.5F, -4.0F, 2.5F, 1, 1, 1);
     }
 
+    private static void explorer(PartDefinition head, PartDefinition torso) {
+        PartDefinition helmet = group(head, "pith_helmet");
+        box(helmet, "brim", 0, 0, -8.0F, -8.8F, -6.5F, 16, 1, 12);
+        box(helmet, "dome", 0, 13, -5.5F, -11.8F, -4.5F, 11, 3, 9);
+        box(helmet, "top", 0, 25, -3.5F, -12.8F, -3.0F, 7, 1, 6);
+        box(helmet, "button", 40, 13, -0.5F, -13.5F, -0.5F, 1, 1, 1);
+        PartDefinition scarf = box(torso, "explorer_scarf", 0, 42, -3.5F, -4.8F, -2.5F, 7, 1, 5);
+        box(scarf, "tail", 26, 42, -0.5F, 0.0F, -0.5F, 1, 2, 1, PartPose.offset(1.5F, -3.9F, -2.3F));
+        // the backpack: a front pocket, the bedroll strapped under it and a lantern hanging from its side
+        PartDefinition pack = box(torso, "explorer_pack", 0, 32, -2.5F, -4.6F, 2.0F, 5, 3, 2);
+        box(pack, "pocket", 16, 32, -1.5F, -3.6F, 3.5F, 3, 2, 1);
+        box(pack, "bedroll", 0, 38, -3.5F, -1.6F, 2.0F, 7, 2, 2);
+        box(pack, "lantern", 26, 32, -1.0F, 0.0F, -1.0F, 2, 3, 2, PartPose.offset(3.8F, -4.6F, 3.1F));
+    }
+
+    private static void mummy(PartDefinition head, PartDefinition torso) {
+        // one wrapping around the whole monitor, cut out at the screen and wherever a bandage came loose
+        PartDefinition wraps = box(head, "mummy_wraps", 0, 0, -6.5F, -8.5F, -4.5F, 13, 9, 9);
+        box(wraps, "tube", 0, 18, -4.5F, -7.5F, 4.5F, 9, 7, 3);
+        box(wraps, "scarab", 44, 0, -1.5F, -9.6F, -5.3F, 3, 2, 1);
+        box(wraps, "strip", 24, 18, 0.0F, 0.0F, -1.0F, 1, 5, 2, PartPose.offset(6.3F, -3.0F, 1.5F));
+        box(torso, "mummy_collar", 0, 28, -3.5F, -4.8F, -2.5F, 7, 1, 5);
+        box(torso, "mummy_tail", 32, 18, -1.0F, 0.0F, 0.0F, 2, 5, 1, PartPose.offset(-1.0F, -2.5F, 2.0F));
+    }
+
+    private static void pirate(PartDefinition head, PartDefinition torso) {
+        PartDefinition hat = group(head, "tricorn");
+        box(hat, "brim", 0, 0, -7.5F, -8.8F, -5.5F, 15, 1, 11);
+        box(hat, "crown", 0, 28, -4.5F, -11.8F, -3.5F, 9, 3, 7);
+        box(hat, "flap_front", 0, 12, -6.5F, -3.0F, -1.0F, 13, 3, 1, PartPose.offsetAndRotation(0.0F, -8.6F, -4.5F, 0.15F, 0.0F, 0.0F));
+        box(hat, "flap_back", 28, 12, -6.5F, -2.0F, 0.0F, 13, 2, 1, PartPose.offsetAndRotation(0.0F, -8.6F, 4.5F, -0.15F, 0.0F, 0.0F));
+        box(hat, "flap_right", 0, 16, -1.0F, -3.0F, -4.5F, 1, 3, 9, PartPose.offsetAndRotation(-6.5F, -8.6F, 0.0F, 0.0F, 0.0F, -0.15F));
+        box(hat, "flap_left", 20, 16, 0.0F, -3.0F, -4.5F, 1, 3, 9, PartPose.offsetAndRotation(6.5F, -8.6F, 0.0F, 0.0F, 0.0F, 0.15F));
+        // the parrot, on lookout on top of the hat
+        PartDefinition bird = box(hat, "parrot", 32, 28, -1.5F, -3.0F, -1.0F, 3, 3, 3, PartPose.offset(1.5F, -11.8F, 0.0F));
+        PartDefinition birdHead = box(bird, "head", 44, 28, -1.0F, -2.0F, -1.5F, 2, 2, 2, PartPose.offset(0.0F, -3.0F, 0.0F));
+        box(birdHead, "beak", 52, 28, -0.5F, -1.2F, -2.3F, 1, 1, 1);
+        box(bird, "wing_left", 32, 34, 0.0F, 0.0F, -1.0F, 1, 2, 3, PartPose.offset(1.4F, -2.8F, 0.0F));
+        box(bird, "wing_right", 40, 34, -1.0F, 0.0F, -1.0F, 1, 2, 3, PartPose.offset(-1.4F, -2.8F, 0.0F));
+        box(bird, "tail", 48, 34, -0.5F, -1.0F, 2.0F, 1, 1, 3, PartPose.rotation(0.2F, 0.0F, 0.0F));
+        PartDefinition sash = box(torso, "pirate_sash", 0, 39, -3.5F, -2.2F, -2.5F, 7, 1, 5);
+        box(sash, "tail", 24, 39, -0.5F, 0.0F, -0.5F, 1, 2, 1, PartPose.offset(2.3F, -1.3F, -2.3F));
+        box(torso, "pirate_coat", 0, 46, -3.5F, -1.2F, -2.4F, 7, 2, 5);
+        PartDefinition sword = group(torso, "cutlass", PartPose.offsetAndRotation(0.0F, -2.3F, 2.7F, 0.0F, 0.0F, 0.75F));
+        box(sword, "blade", 30, 39, -0.5F, -1.0F, -0.5F, 1, 5, 1);
+        box(sword, "guard", 36, 39, -1.5F, -2.0F, -0.5F, 3, 1, 1);
+        box(sword, "hilt", 46, 39, -0.5F, -4.0F, -0.5F, 1, 2, 1);
+    }
+
     @Override
     public ModelPart root() {
         return root;
@@ -309,7 +386,10 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
      * {@code bareHead} the outfit's head pieces stay hidden, so a job hat can sit there instead; its body pieces stay.
      */
     public void setup(BubieEntity bubie, float limbSwingAmount, float ageInTicks, boolean bareHead) {
-        root.getAllParts().forEach(ModelPart::resetPose);
+        root.getAllParts().forEach(part -> {
+            part.resetPose();
+            part.skipDraw = false;
+        });
         Outfit outfit = bubie.getLook().outfitType();
         santaHat.visible = outfit == Outfit.SANTA && !bareHead;
         elfHat.visible = outfit == Outfit.ELF && !bareHead;
@@ -334,6 +414,12 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
         frogEyes.visible = outfit == Outfit.FROG;
         labGoggles.visible = outfit == Outfit.SCIENTIST && !bareHead;
         labCoat.visible = labFlask.visible = outfit == Outfit.SCIENTIST;
+        pithHelmet.visible = outfit == Outfit.EXPLORER && !bareHead;
+        explorerScarf.visible = explorerPack.visible = outfit == Outfit.EXPLORER;
+        mummyWraps.visible = outfit == Outfit.MUMMY && !bareHead;
+        mummyCollar.visible = mummyTail.visible = outfit == Outfit.MUMMY;
+        tricorn.visible = outfit == Outfit.PIRATE && !bareHead;
+        pirateSash.visible = pirateCoat.visible = cutlass.visible = outfit == Outfit.PIRATE;
         float walk = Math.min(1.0F, limbSwingAmount * 1.4F);
         float sway = Mth.sin(ageInTicks * 0.12F) * 0.07F + Mth.cos(ageInTicks * 0.40F) * 0.05F * walk;
         if (outfit == Outfit.SANTA) {
@@ -374,7 +460,31 @@ public class BubieOutfitModel extends HierarchicalModel<BubieEntity> {
             axolotlGillLeft.yRot = -0.4F + sway * 1.6F;
             axolotlGillRight.yRot = 0.4F - sway * 1.6F;
             axolotlTail.yRot = Mth.sin(ageInTicks * 0.10F) * 0.25F + Mth.sin(ageInTicks * 0.35F) * 0.25F * walk;
+        } else if (outfit == Outfit.EXPLORER) {
+            explorerLantern.xRot = sway * 2.0F;
+            explorerLantern.zRot = -Math.abs(sway) * 1.2F; // away from the pack
+            explorerScarfTail.xRot = -Math.abs(sway) * 2.0F;
+        } else if (outfit == Outfit.MUMMY) {
+            mummyStrip.zRot = -Math.abs(sway) * 2.2F;
+            mummyStrip.xRot = sway * 1.5F;
+            mummyTail.xRot = 0.1F + Math.abs(sway) * 2.5F + 0.35F * walk;
+        } else if (outfit == Outfit.PIRATE) {
+            pirateSashTail.xRot = -Math.abs(sway) * 2.0F;
+            // it keeps watch: a look to one side, a look to the other, and a flap now and then
+            float watch = (ageInTicks + bubie.getId() * 31.0F) % 160.0F;
+            parrotHead.yRot = watch < 50.0F ? 0.0F : watch < 90.0F ? 0.7F : watch < 130.0F ? -0.7F : 0.0F;
+            float flap = watch > 140.0F ? Math.abs(Mth.sin((watch - 140.0F) * 0.9F)) * 1.1F : walk * Math.abs(sway) * 4.0F;
+            parrotWingLeft.zRot = -flap;
+            parrotWingRight.zRot = flap;
         }
+    }
+
+    /** What shines in the dark, left alone on show to be drawn again at full brightness; false when nothing does. */
+    boolean glowOnly(Outfit outfit) {
+        if (outfit != Outfit.EXPLORER) return false;
+        pithHelmet.visible = explorerScarf.visible = false;
+        explorerPack.getAllParts().forEach(part -> part.skipDraw = part != explorerLantern);
+        return true;
     }
 
     ModelPart head() {

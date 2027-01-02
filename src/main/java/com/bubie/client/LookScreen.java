@@ -7,6 +7,7 @@ import com.bubie.entity.Look;
 import com.bubie.entity.Outfit;
 import com.bubie.entity.OutfitSet;
 import com.bubie.entity.Personality;
+import com.bubie.entity.Wardrobe;
 import com.bubie.network.BubieCommandPayload;
 import com.bubie.network.RenamePayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -48,7 +49,9 @@ public class LookScreen extends Screen {
         ALL,
         COSTUMES(OutfitSet.CHRISTMAS, OutfitSet.MAID, OutfitSet.FANTASY, OutfitSet.SPACE, OutfitSet.SCIENCE),
         PAJAMAS(OutfitSet.PAJAMA, OutfitSet.CUTE),
-        MOBS(OutfitSet.KIGURUMI);
+        MOBS(OutfitSet.KIGURUMI),
+        /** What the abandoned Bubies wear: dark shapes until found. */
+        FOUND(OutfitSet.EXPLORATION);
 
         private final List<OutfitSet> sets;
 
@@ -229,13 +232,18 @@ public class LookScreen extends Screen {
     /** The wardrobe: every outfit worn by a little copy of this Bubie, eight at a time, with what it is under them. */
     private void outfits(GuiGraphics g, BubieUi.Theme theme, int mx, int my) {
         int x = RIGHT, w = W - 8 - RIGHT;
-        int gap = 3, fw = (w - gap * (OutfitGroup.values().length - 1)) / OutfitGroup.values().length;
+        int gap = 3, groups = OutfitGroup.values().length, labels = 0;
+        for (OutfitGroup group : OutfitGroup.values()) labels += font.width(Component.translatable(group.key())) + 8;
+        int fx = x, room = w - 2 * (groups - 1);
         for (OutfitGroup group : OutfitGroup.values()) {
-            tabButton(g, theme, mx, my, x + group.ordinal() * (fw + gap), CONTENT_Y, fw, 12, Component.translatable(group.key()),
+            // as wide as its label asks for; the last one takes what rounding left
+            int fw = group.ordinal() == groups - 1 ? x + w - fx : (font.width(Component.translatable(group.key())) + 8) * room / labels;
+            tabButton(g, theme, mx, my, fx, CONTENT_Y, fw, 12, Component.translatable(group.key()),
                     outfitGroup == group, () -> {
                         outfitGroup = group;
                         outfitRow = 0;
                     });
+            fx += fw + 2;
         }
 
         List<Outfit> shown = outfitGroup.outfits();
@@ -255,12 +263,25 @@ public class LookScreen extends Screen {
             g.fill(sx, thumbY, sx + 3, thumbY + 1, theme.accentLight());
         }
 
+        if (outfitGroup == OutfitGroup.FOUND) {
+            Outfit[] all = Outfit.of(OutfitSet.EXPLORATION);
+            long found = Arrays.stream(all).filter(this::unlocked).count();
+            int ty = GRID_Y + CARD_H + gap + 2;
+            g.drawString(font, Component.translatable("bubie.look.found_count", found, all.length), x, ty, theme.ink(), false);
+            for (var line : font.split(Component.translatable("bubie.look.found_hint"), w)) {
+                ty += 10;
+                g.drawString(font, line, x, ty, theme.inkSoft(), false);
+            }
+        }
+
         // the one under the mouse, or else the one it wears
         Outfit about = hovered != null ? hovered : look.outfitType();
         int y = GRID_Y + CARD_ROWS * (CARD_H + gap);
-        g.drawString(font, Component.translatable("bubie." + (about == Outfit.NONE ? "look." : "") + "outfit." + about.id()), x, y, theme.ink(), false);
+        boolean known = about == look.outfitType() || unlocked(about);
+        g.drawString(font, Component.translatable(!known ? "bubie.look.locked"
+                : "bubie." + (about == Outfit.NONE ? "look." : "") + "outfit." + about.id()), x, y, theme.ink(), false);
         if (about != Outfit.NONE) {
-            var lines = font.split(Component.translatable("bubie.outfit." + about.id() + ".desc"), w);
+            var lines = font.split(Component.translatable("bubie.outfit." + about.id() + (known ? ".desc" : ".hint")), w);
             for (int i = 0; i < Math.min(3, lines.size()); i++) g.drawString(font, lines.get(i), x, y + 9 + i * 9, theme.inkSoft(), false);
         }
         hatToggle(g, theme, mx, my, x, H - 42, w);
@@ -281,17 +302,24 @@ public class LookScreen extends Screen {
         hits.add(new Hit(x, y, w, h, () -> set(look.withShowsJobHat(!look.showsJobHat())), tip));
     }
 
+    /** Whether the player may pick it: one not found yet still counts on the Bubie that came wearing it. */
+    private boolean unlocked(Outfit outfit) {
+        return outfit == bubie.getSavedLook().outfitType() || Wardrobe.unlocked(minecraft.player, outfit);
+    }
+
     /** One outfit, on a small copy of this Bubie in the colours being tried on; returns whether the mouse is on it. */
     private boolean card(GuiGraphics g, BubieUi.Theme theme, int mx, int my, int x, int y, Outfit outfit) {
-        boolean active = look.outfitType() == outfit;
+        boolean active = look.outfitType() == outfit, known = active || unlocked(outfit);
         boolean hover = mx >= x && mx < x + CARD_W && my >= y && my < y + CARD_H;
         g.fill(x, y, x + CARD_W, y + CARD_H, active ? theme.accent() : hover ? theme.accentDark() : theme.screenDeep());
-        g.fill(x + 1, y + 1, x + CARD_W - 1, y + CARD_H - 1, hover ? theme.screenHover() : theme.screenLine());
+        g.fill(x + 1, y + 1, x + CARD_W - 1, y + CARD_H - 1, !known ? theme.dim() : hover ? theme.screenHover() : theme.screenLine());
         BubieEntity model = models.computeIfAbsent(outfit, o -> Bubie.BUBIE_ENTITY.get().create(bubie.level()));
         if (model != null) {
             model.showAsItem(look.withOutfit(outfit), bubie.getJob(), ItemStack.EMPTY);
             g.enableScissor(left + x + 1, top + y + 1, left + x + CARD_W - 1, top + y + CARD_H - 1);
+            if (!known) g.setColor(0.0F, 0.0F, 0.0F, 1.0F); // only its shape
             drawModel(g, model, x + CARD_W / 2.0F, y + CARD_H - 5, 24.0F, DEFAULT_YAW);
+            g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
             g.disableScissor();
         }
         if (active) {
@@ -301,7 +329,7 @@ public class LookScreen extends Screen {
             g.drawString(font, "✔", x + CARD_W - 9, y + 2, theme.screenDeep(), false);
             g.pose().popPose();
         }
-        hits.add(new Hit(x, y, CARD_W, CARD_H, () -> set(look.withOutfit(outfit)), null));
+        if (known) hits.add(new Hit(x, y, CARD_W, CARD_H, () -> set(look.withOutfit(outfit)), null));
         return hover;
     }
 
@@ -362,7 +390,7 @@ public class LookScreen extends Screen {
 
     private void drawBubie(GuiGraphics g, int x, int y, int w, int h) {
         // an outfit under the mouse is tried on by the big one right away
-        bubie.previewLook = tab == 1 && hoveredOutfit != null ? look.withOutfit(hoveredOutfit) : look;
+        bubie.previewLook = tab == 1 && hoveredOutfit != null && unlocked(hoveredOutfit) ? look.withOutfit(hoveredOutfit) : look;
         g.enableScissor(x, y, x + w, y + h);
         drawModel(g, bubie, x + w / 2.0F, y + h - 24, 82.0F, yaw);
         g.disableScissor();

@@ -20,7 +20,9 @@ public enum OutfitSet {
     /** Hooded onesies of Minecraft's mobs: the mob's face sits on the hood, above the Bubie's own screen. */
     KIGURUMI("kigurumi"),
     /** The laboratory: a white coat and safety goggles. */
-    SCIENCE("science");
+    SCIENCE("science"),
+    /** Worn by the abandoned Bubies out there: the only ones that have to be found (see {@link Wardrobe}). */
+    EXPLORATION("exploration");
 
     private final String id;
 

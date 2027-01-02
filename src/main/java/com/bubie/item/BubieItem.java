@@ -8,7 +8,10 @@ import com.bubie.block.StationBlock;
 import com.bubie.data.BubieRegistry;
 import com.bubie.entity.BubieEntity;
 import com.bubie.entity.Face;
+import com.bubie.entity.Look;
+import com.bubie.entity.Outfit;
 import com.bubie.entity.Personality;
+import com.bubie.entity.Wardrobe;
 import com.bubie.entity.JobType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -20,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -37,7 +41,7 @@ import java.util.List;
  * Click the ground to switch it on; it keeps its inventory, tool, chips, job and area in between.
  */
 public class BubieItem extends Item {
-    private static final String KEY = "Bubie";
+    private static final String KEY = "Bubie", ABANDONED = "Abandoned";
 
     public BubieItem(Properties properties) {
         super(properties);
@@ -52,6 +56,24 @@ public class BubieItem extends Item {
         root.put(KEY, data);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
         if (bubie.hasCustomName()) stack.set(DataComponents.CUSTOM_NAME, bubie.getCustomName());
+        return stack;
+    }
+
+    /** Names the abandoned ones were given by whoever left them there. */
+    private static final List<String> LOST_NAMES = List.of("Dusty", "Rusty", "Pixel", "Cobalt", "Biscuit", "Static", "Echo",
+            "Vesper", "Marble", "Tango", "Bolt", "Pepper", "Mango", "Cosmo", "Ziggy");
+
+    /** A Bubie someone left behind: in an outfit to be found, with its own colours, firmware and name, and a flat battery. */
+    public static ItemStack abandoned(Outfit outfit, RandomSource random) {
+        ItemStack stack = new ItemStack(Bubie.BUBIE_ITEM.get());
+        CompoundTag data = new CompoundTag();
+        data.putBoolean(ABANDONED, true);
+        data.put("Look", Look.random(random).withOutfit(outfit).save());
+        data.putString("Firmware", Personality.random(random).id());
+        CompoundTag root = new CompoundTag();
+        root.put(KEY, data);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(LOST_NAMES.get(random.nextInt(LOST_NAMES.size()))));
         return stack;
     }
 
@@ -81,7 +103,12 @@ public class BubieItem extends Item {
 
         ItemStack stack = context.getItemInHand();
         CompoundTag data = data(stack);
-        if (data != null) {
+        boolean abandoned = data != null && data.getBoolean(ABANDONED);
+        if (abandoned) {
+            bubie.setLook(Look.load(data.getCompound("Look")));
+            bubie.setPersonality(Personality.byId(data.getString("Firmware")));
+            bubie.setEnergy(0); // it waited a long time
+        } else if (data != null) {
             bubie.readBubieData(data);
         } else {
             bubie.setEnergy(12000); // a new Bubie comes with two redstone's worth
@@ -113,6 +140,7 @@ public class BubieItem extends Item {
         bubie.showMood(Face.HAPPY, 60);
         server.playSound(null, pos, BubieSounds.BOOT.get(), SoundSource.NEUTRAL, 0.75F, 1.0F);
         if (player instanceof net.minecraft.server.level.ServerPlayer sp) BubieTriggers.grant(sp, "boot");
+        if (abandoned) Wardrobe.find(player, bubie.getSavedLook().outfitType());
         if (!player.getAbilities().instabuild || data != null) stack.shrink(1);
         return InteractionResult.CONSUME;
     }
@@ -122,6 +150,12 @@ public class BubieItem extends Item {
         CompoundTag data = data(stack);
         if (data == null) {
             tooltip.add(Component.translatable("item.bubie.bubie.new").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        if (data.getBoolean(ABANDONED)) {
+            tooltip.add(Component.translatable("bubie.tooltip.abandoned",
+                    Component.translatable("bubie.outfit." + Look.load(data.getCompound("Look")).outfitType().id())).withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("bubie.tooltip.abandoned.hint").withStyle(ChatFormatting.GRAY));
             return;
         }
         tooltip.add(Component.translatable("item.bubie.bubie.off").withStyle(ChatFormatting.GOLD));

@@ -97,6 +97,7 @@ public final class ShotDirector {
 
     @SubscribeEvent
     static void afterScreen(ScreenEvent.Render.Post event) {
+        event.getGuiGraphics().flush(); // a tooltip's text is still waiting in the buffer
         flushShot();
     }
 
@@ -319,7 +320,35 @@ public final class ShotDirector {
             });
             add(20, () -> shot("outfit_editor_hover_" + lang));
         }
-        add(5, () -> mc.getLanguageManager().setSelected("en_us"));
+        // survival: the outfits to be found, first all of them dark shapes, then with one found
+        add(5, () -> server(p -> {
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            p.setData(com.bubie.entity.Wardrobe.ATTACHMENT, List.of());
+            com.bubie.entity.Wardrobe.sync(p);
+            p.getInventory().setItem(0, com.bubie.item.BubieItem.abandoned(com.bubie.entity.Outfit.EXPLORER, p.getRandom()));
+            p.getInventory().setItem(1, com.bubie.item.BubieItem.abandoned(com.bubie.entity.Outfit.MUMMY, p.getRandom()));
+            p.getInventory().setItem(2, com.bubie.item.BubieItem.abandoned(com.bubie.entity.Outfit.PIRATE, p.getRandom()));
+        }));
+        for (String lang : new String[]{"es_es", "pt_br", "en_us"}) {
+            add(10, () -> {
+                mc.getLanguageManager().setSelected(lang);
+                mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+                if (mc.screen instanceof LookScreen editor) {
+                    editor.setLook(com.bubie.entity.Look.DEFAULT);
+                    editor.showOutfits(4, 0);
+                }
+                hoverGui(mc, mc.screen.width / 2.0 + 30, mc.screen.height / 2.0 - 45);
+            });
+            add(15, () -> shot("outfit_found_locked_" + lang));
+        }
+        add(5, () -> server(p -> com.bubie.entity.Wardrobe.find(p, com.bubie.entity.Outfit.PIRATE)));
+        add(5, () -> hoverGui(mc, mc.screen.width / 2.0 + 120, mc.screen.height / 2.0 - 45));
+        add(15, () -> shot("outfit_found_one"));
+        add(5, () -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        add(5, () -> hoverGui(mc, mc.screen.width / 2.0 - 72, mc.screen.height / 2.0 + 67));
+        add(30, () -> shot("outfit_abandoned_item"));
+        add(5, () -> hoverGui(mc, mc.screen.width / 2.0 + 72, mc.screen.height / 2.0 + 67));
+        add(30, () -> shot("outfit_vanilla_item"));
         add(20, () -> LOG.info("shots done"));
         add(20, () -> Minecraft.getInstance().stop());
     }

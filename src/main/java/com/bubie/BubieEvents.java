@@ -42,6 +42,7 @@ public final class BubieEvents {
     }
 
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer found) com.bubie.entity.Wardrobe.sync(found);
         if (event.getEntity() instanceof ServerPlayer player && BubieBackpack.has(player)) {
             BubieBackpack.syncToAll(player, Face.IDLE);
         }

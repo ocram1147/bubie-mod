@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:spyglass"
+    },
+    "title": {
+      "translate": "advancements.bubie.expedition_complete.title"
+    },
+    "description": {
+      "translate": "advancements.bubie.expedition_complete.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "found_all_outfits": {
+      "trigger": "bubie:action",
+      "conditions": {
+        "action": "found_all_outfits"
+      }
+    }
+  },
+  "parent": "bubie:lost_and_found"
+}

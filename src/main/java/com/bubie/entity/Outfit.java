@@ -5,7 +5,8 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * An outfit a Bubie can wear: a painted overlay on the body texture plus a few 3D pieces on the head/torso
- * (a hat, a pompom, a bell). Outfits are free to change in the editor and are saved by name, like the colours.
+ * (a hat, a pompom, a bell). Most are free to pick in the editor, a few have to be
+ * found first ({@link Wardrobe}). Saved by name, like the colours.
  * Lists only grow at the end: the packed look stores the ordinal.
  */
 public enum Outfit {
@@ -23,7 +24,10 @@ public enum Outfit {
     BEE("bee", OutfitSet.KIGURUMI, true, false, "F6C544", "4A2E1C", "DDF0FA"),
     AXOLOTL("axolotl", OutfitSet.KIGURUMI, true, false, "FBC1E3", "E0609C", "FFE6F4"),
     FROG("frog", OutfitSet.KIGURUMI, true, false, "6FAE4E", "EBDDA6", "2B2A1C"),
-    SCIENTIST("scientist", OutfitSet.SCIENCE, true, false, "FFFFFF", "8FC7E8", "62D66B");
+    SCIENTIST("scientist", OutfitSet.SCIENCE, true, false, "FFFFFF", "8FC7E8", "62D66B"),
+    EXPLORER("explorer", OutfitSet.EXPLORATION, true, false, "D9C08A", "B5483A", "6B4A2E"),
+    MUMMY("mummy", OutfitSet.EXPLORATION, true, false, "E9DFC4", "B8A67F", "2FA79B"),
+    PIRATE("pirate", OutfitSet.EXPLORATION, true, false, "2B2733", "C93434", "F4BF69");
 
     private final String id;
     private final OutfitSet set;
